@@ -161,11 +161,25 @@ call :log "!msg_step2!"
 if "%MkLinkJ%"=="1" (
     if defined SaveList (
         if not exist "%BakFolderName%" md "%BakFolderName%"
-        for %%i in (%SaveList%) do call :link_engine "%%~i" "restore"
+        for %%i in (%SaveList%) do (
+            call :is_path_safe "%%~i"
+            if errorlevel 1 (
+                call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
+            ) else (
+                call :link_engine "%%~i" "restore"
+            )
+        )
     )
 ) else (
     if defined SaveList (
-        for %%i in (%SaveList%) do call :sync_engine "%%~i" "restore"
+        for %%i in (%SaveList%) do (
+            call :is_path_safe "%%~i"
+            if errorlevel 1 (
+                call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
+            ) else (
+                call :sync_engine "%%~i" "restore"
+            )
+        )
     )
 )
 
@@ -256,12 +270,26 @@ if "%UseOld%"=="1" (
 
 if "%MkLinkJ%"=="1" (
     if defined SaveList (
-        for %%i in (%SaveList%) do call :link_engine "%%~i" "backup"
+        for %%i in (%SaveList%) do (
+            call :is_path_safe "%%~i"
+            if errorlevel 1 (
+                call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
+            ) else (
+                call :link_engine "%%~i" "backup"
+            )
+        )
     )
 ) else (
     if defined SaveList (
         if not exist "%BakFolderName%" md "%BakFolderName%"
-        for %%i in (%SaveList%) do call :sync_engine "%%~i" "backup"
+        for %%i in (%SaveList%) do (
+            call :is_path_safe "%%~i"
+            if errorlevel 1 (
+                call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
+            ) else (
+                call :sync_engine "%%~i" "backup"
+            )
+        )
     )
 )
 
@@ -359,6 +387,7 @@ rem ================================================================
         set "msg_no_reg_path=主機無對應路徑，無需清理"
         set "msg_info_cleaning=[資訊] 正在清理電腦上的痕跡..."
         set "msg_step5_aftercmd=執行結束後自定義指令"
+        set "msg_unsafe_path=路徑不在白名單內，已略過"
         set "msg_finished=[完成] 所有作業已結束。"
         set "msg_debug_wait=[DEBUG WAIT] 檢查上列訊息，按任意鍵繼續..."
         set "msg_mount_ok=掛載成功"
@@ -418,6 +447,7 @@ rem ================================================================
         set "msg_no_reg_path=Path not found, skip cleaning"
         set "msg_info_cleaning=[Info] Cleaning traces on host..."
         set "msg_step5_aftercmd=Executing AfterCMDList"
+        set "msg_unsafe_path=Path not in whitelist, skipped"
         set "msg_finished=[Finished] Task completed."
         set "msg_debug_wait=[DEBUG WAIT] Check messages above, press any key..."
         set "msg_mount_ok=Mount Success"
@@ -508,16 +538,54 @@ goto :eof
     set "%~3=%BakFolderName%\!driveLetter!\!remainPath!"
 goto :eof
 
+rem ---------------------------------------------------------------
+rem  :is_path_safe  <路徑>
+rem  白名單模式：僅允許 %UserProfile% / %AppData% / %LocalAppData% 之下的子路徑。
+rem  回傳 errorlevel 0 = 安全；1 = 不安全（呼叫端應寫入警告並略過該項目）。
+rem ---------------------------------------------------------------
 :is_path_safe
     set "p=%~1"
     if "!p!"=="" exit /b 1
-    set "checkRoot=!p:~1,2!"
-    if "!checkRoot!"==":\" if "!p:~3!"=="" exit /b 1
-    for %%g in ("%SystemDrive%" "%SystemRoot%" "%WinDir%" "%ProgramFiles%" "%ProgramFiles(x86)%" "%UserProfile%") do (
+    rem 去除結尾反斜線（磁碟機根目錄 C:\ 不處理，交由下方擋下）
+    if not "!p:~3!"=="" if "!p:~-1!"=="\" set "p=!p:~0,-1!"
+    rem 必須是絕對路徑（磁碟機代號 + :\）；UNC 與相對路徑在此擋下
+    if not "!p:~1,2!"==":\" exit /b 1
+    rem 磁碟機根目錄（C:\ 或 D:\ 等）
+    if "!p:~3!"=="" exit /b 1
+    rem 拒絕 .. 路徑跳脫
+    set "pNoDot=!p:\..=!"
+    if not "!pNoDot!"=="!p!" exit /b 1
+    rem 白名單：必須位於下列根目錄之下（前綴比對，且不得為根目錄本身）
+    set "pSafe=0"
+    for %%g in ("%UserProfile%" "%AppData%" "%LocalAppData%") do (
+        if "!pSafe!"=="0" (
+            call :str_starts_with "!p!" "%%~g\"
+            if not errorlevel 1 set "pSafe=1"
+        )
+    )
+    if not "!pSafe!"=="1" exit /b 1
+    rem 黑名單：精確比對（僅阻擋根目錄本身，不阻擋其子目錄）
+    for %%g in ("%UserProfile%\AppData" "%AppData%" "%LocalAppData%" "%Temp%" "%UserProfile%\Desktop" "%UserProfile%\Documents" "%UserProfile%\Downloads" "%UserProfile%\Pictures" "%UserProfile%\OneDrive" "%UserProfile%\Music" "%UserProfile%\Videos") do (
         if /i "!p!"=="%%~g" exit /b 1
-        if /i "!p!"=="%%~g\" exit /b 1
     )
 exit /b 0
+
+rem ---------------------------------------------------------------
+rem  :str_starts_with  <字串> <前綴>
+rem  回傳 errorlevel 0 = 字串以前綴開頭（不分大小寫）；1 = 否
+rem ---------------------------------------------------------------
+:str_starts_with
+    set "swHay=%~1"
+    set "swNeedle=%~2"
+    if "!swNeedle!"=="" exit /b 1
+    set "swLen=0"
+    :str_starts_with_count
+    if "!swNeedle:~%swLen%,1!"=="" goto :str_starts_with_cmp
+    set /a swLen+=1
+    goto :str_starts_with_count
+    :str_starts_with_cmp
+    if /i "!swHay:~0,%swLen%!"=="!swNeedle!" exit /b 0
+exit /b 1
 
 :reg_engine
     set "rKey=%~1" & set "action=%~2"
