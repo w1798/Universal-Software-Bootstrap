@@ -155,7 +155,20 @@ if defined KillList (
     )
 )
 
-rem --- 第二階段：執行還原/掛載 ---
+rem --- 第二階段：啟動自定義指令 ---
+if defined BeforeCMDList (
+    call :log "!msg_step3!"
+    call :run_cmds "!BeforeCMDList!" "Before Launcher"
+    if errorlevel 1 (
+        set "msgContent=!msg_err_cmd_abort!"
+        call :log "!msgContent!"
+        call :POPUP_MSG "!msgContent!" "!msg_title_err!" "1"
+    )
+) else (
+    call :log "!msg_step3_skip!"
+)
+
+rem --- 第三階段：執行還原/掛載 ---
 call :log "!msg_step2!"
 
 if "%MkLinkJ%"=="1" (
@@ -200,14 +213,6 @@ if defined RegKeyList (
             call :log "  - [!msg_skip_item!]: %%~r (!msg_no_bak!)。"
         )
     )
-)
-
-rem --- 第三階段：啟動自定義指令 ---
-if defined BeforeCMDList (
-    call :log "!msg_step3!"
-    call :run_cmds "!BeforeCMDList!" "Before Launcher"
-) else (
-    call :log "!msg_step3_skip!"
 )
 
 rem --- 第四階段：啟動與監控 ---
@@ -324,6 +329,11 @@ if defined DelList (
 if defined AfterCMDList (
     call :log "  - [!msg_ext!]: !msg_step5_aftercmd!..."
     call :run_cmds "!AfterCMDList!" "After Launcher"
+    if errorlevel 1 (
+        set "msgContent=!msg_err_cmd_abort!"
+        call :log "!msgContent!"
+        call :POPUP_MSG "!msgContent!" "!msg_title_err!" "1"
+    )
 )
 
 call :log "!msg_finished!"
@@ -352,9 +362,10 @@ rem ================================================================
         set "msg_info_mklink=[資訊] 已啟動掛載模式 (MkLinkJ)，UseOld 已強制停用。"
         set "msg_err_running=[錯誤] 主程式已在執行中:"
         set "msg_step1=[1/5] 正在準備環境與個人設定..."
-        set "msg_step2=[2/5] 正在還原個人設定與掛載環境..."
-        set "msg_step3=[3/5] 執行啟動前自定義指令..."
-        set "msg_step3_skip=[3/5] 無自定義指令，跳過。"
+        set "msg_step2=[3/5] 正在還原個人設定與掛載環境..."
+        set "msg_step3=[2/5] 執行啟動前自定義指令..."
+        set "msg_step3_skip=[2/5] 無自定義指令，跳過。"
+        set "msg_err_cmd_abort=[中斷] 指令失敗，已中止執行。"
         set "msg_step4=[4/5] 正在啟動程序:"
         set "msg_step5=[5/5] 執行同步回寫與痕跡清理..."
         set "msg_wait=等待"
@@ -412,9 +423,10 @@ rem ================================================================
         set "msg_info_mklink=[Info] MkLinkJ enabled, UseOld disabled."
         set "msg_err_running=[Error] Program already running:"
         set "msg_step1=[1/5] Preparing environment and settings..."
-        set "msg_step2=[2/5] Restoring settings and mounting..."
-        set "msg_step3=[3/5] Executing BeforeCMDList..."
-        set "msg_step3_skip=[3/5] No custom commands, skipping."
+        set "msg_step2=[3/5] Restoring settings and mounting..."
+        set "msg_step3=[2/5] Executing BeforeCMDList..."
+        set "msg_step3_skip=[2/5] No custom commands, skipping."
+        set "msg_err_cmd_abort=[Abort] A command failed; execution cancelled."
         set "msg_step4=[4/5] Launching:"
         set "msg_step5=[5/5] Syncing back and cleaning up..."
         set "msg_wait=Wait"
@@ -638,22 +650,24 @@ goto :eof
 
 :run_cmds
     set "cmdStr=%~1" & set "cmdType=%~2"
-    if not defined cmdStr goto :eof
+    if not defined cmdStr exit /b 0
     set "workStr=!cmdStr!"
     :loop_cmds
     for /f "tokens=1* delims=|" %%a in ("!workStr!") do (
         set "thisCmd=%%a"
         call :log "[!cmdType!] !msg_wait!: !thisCmd!"
         !thisCmd! >> "!ActiveLog!" 2>&1
-        if errorlevel 1 (
-            call :log "  => [!msg_fail!]: !msg_err_code! !errorlevel!"
+        set "cmdErr=!errorlevel!"
+        if !cmdErr! GEQ 1 (
+            call :log "  => [!msg_fail!]: !msg_err_code! !cmdErr!"
+            for %%t in (!thisCmd!) do if /i "%%~t"=="strict" exit /b 1
         ) else (
             call :log "  => [!msg_success!]"
         )
         set "workStr=%%b"
         if defined workStr goto :loop_cmds
     )
-goto :eof
+exit /b 0
 
 :copy_file
     set "cn1=%~1" & set "cn2=%~2"
