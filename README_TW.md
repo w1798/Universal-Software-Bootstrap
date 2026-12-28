@@ -140,7 +140,7 @@ rd /s /q temp_work
 
 原子化操作：使用臨時批次檔執行技術，避免執行期間發生檔案佔用衝突。
 
-編碼提醒：`start.ini` 請存為 **UTF-8 with BOM + Windows (CRLF)**，並保留第一行 `;` 註解（BOM 會被該行註解吸收；若存成 LF-only，`start.bat` 的 `for /f` 可能漏讀部分設定行）。`start.bat` 請存為 **UTF-8 無 BOM + CRLF**（開頭會自動 `chcp 65001` 切換主控台編碼，結束時還原；UTF-8 BOM 會在 `@echo off` 前多出亂碼字元而無法執行）。注意 Windows 7 的 `chcp 65001` 有已知問題，UTF-8 版建議在 Windows 10/11 使用。
+編碼提醒：`start.ini` 請存為 **UTF-8 with BOM + Windows (CRLF)**，並保留第一行 `;` 註解（BOM 會被該行註解吸收；若存成 LF-only，`start.bat` 的 `for /f` 可能漏讀部分設定行）。`.bat` 請存為 **ANSI（繁中 Windows 即 CP950）+ CRLF、無 BOM**，與傳統 CMD 預設編碼一致最穩定；若存成 UTF-8 需搭配 `chcp 65001`，主控台字型不支援時中文訊息會顯示錯誤，UTF-8 BOM 更會在 `@echo off` 前多出亂碼字元而無法執行。
 
 ## 🤝 徵求設定檔分享 (Community Contributions)
 為了讓更多人能立即享受軟體綠色化的便利，誠摯邀請您分享已調校完成的 start.ini！

@@ -145,7 +145,7 @@ System Root Protection: Built-in protection prevents writing to or cleaning crit
 
 Atomic Operations: Uses temporary batch execution techniques to avoid file occupancy conflicts during runtime.
 
-Encoding Note: Save `start.ini` as **UTF-8 with BOM + Windows (CRLF)** and keep the first line as a `;` comment (the BOM is consumed by that comment line; LF-only line endings can cause `for /f` to skip lines in `start.bat`). Save `start.bat` as **UTF-8 without BOM + CRLF** (it switches the console to code page 65001 at startup and restores it on exit; a UTF-8 BOM breaks `cmd.exe` at `@echo off`). Note that `chcp 65001` is buggy on Windows 7; use Windows 10/11 for this UTF-8 build.
+Encoding Note: Save `start.ini` as **UTF-8 with BOM + Windows (CRLF)** and keep the first line as a `;` comment (the BOM is consumed by that comment line; LF-only line endings can cause `for /f` to skip lines in `start.bat`). Save `.bat` files as **ANSI (CP950 on Traditional Chinese Windows) + CRLF without BOM**, matching the classic CMD default code page for the most stable behavior; UTF-8 requires `chcp 65001` and can fail to display Chinese messages with unsupported console fonts, and a UTF-8 BOM breaks `cmd.exe` at `@echo off`.
 
 ## 🤝 Community Contributions
 To make software portabilization even easier for everyone, I sincerely invite you to share your fine-tuned start.ini configurations!
