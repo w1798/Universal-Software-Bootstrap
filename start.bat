@@ -1,41 +1,55 @@
 @echo off
+rem UTF-8 encoding: switch console code page before any non-ASCII text.
+rem Save this file as UTF-8 without BOM + CRLF. (Win7 chcp 65001 is buggy;
+rem use Windows 10/11 for this UTF-8 build.)
+for /f "tokens=2 delims=:" %%c in ('chcp') do set "OrigCP=%%c"
+set "OrigCP=%OrigCP: =%"
+chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
 rem =======================================================================
-rem  Universal Software Bootstrap (USB) ¸U¥Î³nÅé«e¾Éµ{¦¡
+rem  Universal Software Bootstrap (USB) è¬ç”¨è»Ÿé«”å‰å°ç¨‹å¼
 rem  ----------------------------------------------------------------------
-rem  Component: [®Ö¤ß¤ŞÀº - Standalone ²V¦Xª© (Sync/ML)]
+rem  Component: [æ ¸å¿ƒå¼•æ“ - Standalone æ··åˆç‰ˆ (Sync/ML)]
 rem  Copyright (c) 2026 Charles Nextime
 rem  Licensed under the GNU General Public License v3.0
+rem  Revised 2026-12-28: high-risk fixes (checked copy/export before delete,
+rem  mount-failure protection, RunExe absolute path, list parsing).
+rem  Revised 2026-12-29: medium-risk fixes; file encoding changed to UTF-8.
 rem =======================================================================
 
-rem «ü©w³]©wÀÉ¡]INI¡^
+rem æŒ‡å®šè¨­å®šæª”ï¼ˆINIï¼‰
 set "IniFile=start.ini"
 
-rem ¤Á´«¤u§@¥Ø¿ı
+rem åˆ‡æ›å·¥ä½œç›®éŒ„
 pushd "%~dp0"
 
-rem µ{¦¡¶}©l¡A·s«Ø°O¿ıÀÉ
+rem ç¨‹å¼é–‹å§‹ï¼Œæ–°å»ºè¨˜éŒ„æª”
 set "ActiveLog=%~dp0start_log.txt"
 set "BakDataFolder=MyData"
 set "StartDelay=5"
 set "ErrorTimeout=5"
 set "MonitorInterval=3"
+set "RunArgs="
+set "RunDir="
+set "HostBackup=0"
 
-rem --- ¹w³]»y¨¥ªì©l¤Æ (­^¤å) ---
+rem --- é è¨­èªè¨€åˆå§‹åŒ– (è‹±æ–‡) ---
 call :InitLanguage "EN"
 
-rem --- ªì¨B¸ÑªR INI (¥u¬°¤F§ì Lang ³]©w) ---
+rem --- åˆæ­¥è§£æ INI (åªç‚ºäº†æŠ“ Lang è¨­å®š) ---
 if exist "!IniFile!" (
     for /f "usebackq delims=" %%l in ("!IniFile!") do (
         for /f "tokens=1* delims==" %%a in ("%%l") do (
             if /i "%%a"=="Lang" set "Lang=%%b"
+            if /i "%%a"=="StartLog" set "StartLogPre=%%b"
         )
     )
 )
 
-rem --- ®Ú¾Ú INI ¤Á´«»y¨¥ ---
+rem --- æ ¹æ“š INI åˆ‡æ›èªè¨€ ---
 if /i "!Lang!"=="TW" call :InitLanguage "TW"
+if defined StartLogPre set "ActiveLog=%~dp0!StartLogPre!"
 
 call :log "============================================" "new"
 call :log " !msg_log_header!: %date% %time%"
@@ -48,26 +62,34 @@ if not exist "!IniFile!" (
     call :POPUP_MSG "!msgContent!" "!msg_title_err!" "1"
 )
 
-rem --- ²Ä¤@¶¥¬q¡G¸ÑªR³]©wÀÉ ---
+rem --- ç¬¬ä¸€éšæ®µï¼šè§£æè¨­å®šæª” ---
 call :log "!msg_step1!"
 set "section="
 set "SaveList=" & set "RegKeyList=" & set "DelList=" & set "KillList="
-set "BeforeCMDList=" & set "AfterCMDList="
+set "BeforeCMDList=" & set "AfterCMDList=" & set "AllowList="
 
 for /f "usebackq delims=" %%l in ("%IniFile%") do (
     set "line=%%l"
     for /f "tokens=* delims= " %%z in ("!line!") do set "line=%%z"
+    call :rtrim line
     set "firstChar=!line:~0,1!"
     
     if "!firstChar!"=="[" (
         set "section=!line:~1,-1!"
+        set "section=!section: =!"
     ) else if not "!firstChar!"==";" if not "!firstChar!"=="#" if not "!line!"=="" (
         if /i "!section!"=="Config" (
             for /f "tokens=1* delims==" %%a in ("!line!") do (
                 set "k=%%a" & set "v=%%b"
-                for /f "tokens=* delims= " %%y in ("!k!") do set "k=%%y"
-                call set "v=!v!"
-                set "!k!=!v!"
+                set "k=!k: =!"
+                for /f "tokens=* delims= " %%y in ("!v!") do set "v=%%y"
+                call :rtrim v
+                set "blocked=0"
+                for %%b in (IniFile ActiveLog BakFolderName FullExe SaveList RegKeyList DelList KillList BeforeCMDList AfterCMDList AllowList section line PATH CD) do if /i "!k!"=="%%b" set "blocked=1"
+                if "!blocked!"=="0" (
+                    call set "v=!v!"
+                    set "!k!=!v!"
+                )
             )
         ) else (
             set "val=%%l"
@@ -78,28 +100,44 @@ for /f "usebackq delims=" %%l in ("%IniFile%") do (
             if /i "!section!"=="KillList"      set "KillList=!KillList! "!val!""
             if /i "!section!"=="BeforeCMDList" set "BeforeCMDList=!BeforeCMDList!^|!line!"
             if /i "!section!"=="AfterCMDList"  set "AfterCMDList=!AfterCMDList!^|!line!"
+            if /i "!section!"=="AllowList"     set "AllowList=!AllowList! "!val!""
         )
     )
 )
 
-rem --- Àô¹Ò»P¦w¥şÀË¬d ---
+call :dedupe_list SaveList
+
+rem --- è¨­å®šå€¼é©—è­‰ï¼ˆä¸åˆæ³•å°±å›é è¨­å€¼ï¼‰ ---
+if "!BakDataFolder!"=="" set "BakDataFolder=MyData"
+if not "!BakDataFolder:\=!"=="!BakDataFolder!" set "BakDataFolder=MyData"
+if not "!BakDataFolder:/=!"=="!BakDataFolder!" set "BakDataFolder=MyData"
+if not "!BakDataFolder::=!"=="!BakDataFolder!" set "BakDataFolder=MyData"
+call :check_num StartDelay 5
+call :check_num ErrorTimeout 5
+call :check_num MonitorInterval 3
+
+rem --- ç’°å¢ƒèˆ‡å®‰å…¨æª¢æŸ¥ ---
 set "CheckError=0"
 set "errorMsg="
 
+rem RunExe å¯ç‚ºç›¸å°è·¯å¾‘ï¼ˆç›¸å°æ–¼æœ¬è³‡æ–™å¤¾ï¼‰æˆ–çµ•å°è·¯å¾‘ï¼ˆX:\... æˆ– \\UNCï¼‰
+set "FullExe=%CD%\%RunExe%"
+if "%RunExe:~1,1%"==":" set "FullExe=%RunExe%"
+if "%RunExe:~0,2%"=="\\" set "FullExe=%RunExe%"
 if "%RunExe%"=="" (
     set "CheckError=1"
     set "msg=!msg_err_norunexe!"
     call :log "!msg!"
     set "errorMsg=!errorMsg!!msg! ; "
-) else if not exist "%CD%\%RunExe%" (
+) else if not exist "%FullExe%" (
     set "CheckError=1"
     set "msg=!msg_err_missingexe! %RunExe%"
     call :log "!msg!"
     set "errorMsg=!errorMsg!!msg! ; "
 ) else (
     if "%ExeTaskName%"=="" (
-        set "ExeTaskName=%RunExe%"
-        call :log "!msg_warn_notaskname! !RunExe!¡C"
+        for %%f in ("%RunExe%") do set "ExeTaskName=%%~nxf"
+        call :log "!msg_warn_notaskname! !RunExe!ã€‚"
     )
 )
 
@@ -122,7 +160,15 @@ if "%MkLinkJ%"=="1" (
 title Portable %ExeTaskName% !msg_title_launcher!
 set "BakFolderName=%~dp0%BakDataFolder%"
 
-rem --- ±Ò°Ê«eÀô¹ÒÀË¬d ---
+rem --- å–®ä¸€å¯¦ä¾‹é–ï¼ˆmkdir åŸå­æ“ä½œï¼‰ ---
+md "%~dp0.usb-lock" 2>nul
+if errorlevel 1 (
+    call :log "!msg_lock_exists!"
+    call :POPUP_MSG "!msg_lock_exists!" "!msg_title_err!" "1"
+)
+set "LockHeld=1"
+
+rem --- å•Ÿå‹•å‰ç’°å¢ƒæª¢æŸ¥ ---
 call :process_manager "%ExeTaskName%" "none"
 
 if "!isFound!"=="1" (
@@ -131,14 +177,14 @@ if "!isFound!"=="1" (
     call :POPUP_MSG "!msgContent!" "!msg_title_err!" "1"
 )
 
-rem --- ±Ò°Ê«eÀô¹Ò²M²z ---
+rem --- å•Ÿå‹•å‰ç’°å¢ƒæ¸…ç† ---
 if defined KillList (
-    for %%k in (%KillList%) do (
+    for %%k in (!KillList!) do (
         set "killed=0"
         for /L %%i in (1,1,5) do (
             if "!killed!"=="0" (
                 call :process_manager "%%~k" "kill"
-                tasklist /fi "IMAGENAME eq %%~k" | find /i "%%~k" >nul
+                tasklist /fi "IMAGENAME eq %%~k" /fo csv /nh | findstr /i /b /c:"\"%%~k\"" >nul
                 if errorlevel 1 (
                     set "killed=1"
                 ) else (
@@ -155,7 +201,7 @@ if defined KillList (
     )
 )
 
-rem --- ²Ä¤G¶¥¬q¡G±Ò°Ê¦Û©w¸q«ü¥O ---
+rem --- ç¬¬äºŒéšæ®µï¼šå•Ÿå‹•è‡ªå®šç¾©æŒ‡ä»¤ ---
 if defined BeforeCMDList (
     call :log "!msg_step3!"
     call :run_cmds "!BeforeCMDList!" "Before Launcher"
@@ -168,13 +214,14 @@ if defined BeforeCMDList (
     call :log "!msg_step3_skip!"
 )
 
-rem --- ²Ä¤T¶¥¬q¡G°õ¦æÁÙ­ì/±¾¸ü ---
+rem --- ç¬¬ä¸‰éšæ®µï¼šåŸ·è¡Œé‚„åŸ/æ›è¼‰ ---
+call :host_backup_all
 call :log "!msg_step2!"
 
 if "%MkLinkJ%"=="1" (
     if defined SaveList (
         if not exist "%BakFolderName%" md "%BakFolderName%"
-        for %%i in (%SaveList%) do (
+        for %%i in (!SaveList!) do (
             call :is_path_safe "%%~i"
             if errorlevel 1 (
                 call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
@@ -185,7 +232,7 @@ if "%MkLinkJ%"=="1" (
     )
 ) else (
     if defined SaveList (
-        for %%i in (%SaveList%) do (
+        for %%i in (!SaveList!) do (
             call :is_path_safe "%%~i"
             if errorlevel 1 (
                 call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
@@ -198,59 +245,61 @@ if "%MkLinkJ%"=="1" (
 
 if defined RegKeyList (
     call :log "!msg_reg_restore!"
-    for %%r in (%RegKeyList%) do (
+    for %%r in (!RegKeyList!) do (
         set "rKey=%%~r"
-        set "rFileName=%BakFolderName%\!rKey:\=_!.reg"
+        set "rKeyEsc=!rKey:_=__!"
+        set "rFileName=%BakFolderName%\!rKeyEsc:\=_!.reg"
+        if not exist "!rFileName!" if exist "%BakFolderName%\!rKey:\=_!.reg" set "rFileName=%BakFolderName%\!rKey:\=_!.reg"
         if exist "!rFileName!" (
             call :log "  - [!msg_restore_item!]: %%~r"
             call :reg_engine "%%~r" "restore"
             if !errorlevel!==0 (
-                call :log "    => [!msg_success!]: !msg_reg_imported!¡C"
+                call :log "    => [!msg_success!]: !msg_reg_imported!ã€‚"
             ) else (
-                call :log "    [!] [!msg_title_warn!]: !msg_err_code! !errorlevel!¡C"
+                call :log "    [!] [!msg_title_warn!]: !msg_err_code! !errorlevel!ã€‚"
             )
         ) else (
-            call :log "  - [!msg_skip_item!]: %%~r (!msg_no_bak!)¡C"
+            call :log "  - [!msg_skip_item!]: %%~r (!msg_no_bak!)ã€‚"
         )
     )
 )
 
-rem --- ²Ä¥|¶¥¬q¡G±Ò°Ê»PºÊ±± ---
+rem --- ç¬¬å››éšæ®µï¼šå•Ÿå‹•èˆ‡ç›£æ§ ---
 call :log "!msg_step4! %ExeTaskName%"
 
+set "PushedDir="
+if defined RunDir if exist "%RunDir%" (
+    pushd "%RunDir%"
+    set "PushedDir=1"
+)
 if "%StartWait%"=="1" (
     call :log "!msg_mode_wait!"
-    start /wait "" "%CD%\%RunExe%"
+    start /wait "" "%FullExe%" %RunArgs%
 ) else (
     call :log "!msg_mode_loop!"
-    start "" "%CD%\%RunExe%"
+    start "" "%FullExe%" %RunArgs%
     call :log "!msg_info_waiting!"
-    timeout /t %StartDelay% /nobreak >nul
-    :CHECK_RUNNING
-    tasklist /fi "IMAGENAME eq %ExeTaskName%" | find /i "%ExeTaskName%" >nul
-    if !errorlevel!==0 ( 
-        timeout /t %MonitorInterval% /nobreak >nul 
-        goto CHECK_RUNNING 
-    )
+    call :monitor_loop
 )
+if defined PushedDir popd
 
 call :log "!msg_info_closed!"
 timeout /t %MonitorInterval% /nobreak >nul
 
-rem --- ²Ä¤­¶¥¬q¡Gµ²§ô¦P¨B»P²M²z ---
+rem --- ç¬¬äº”éšæ®µï¼šçµæŸåŒæ­¥èˆ‡æ¸…ç† ---
 call :log "!msg_step5!"
 
 if defined KillList (
     call :log "!msg_info_killing!"
-    for %%k in (%KillList%) do (
+    for %%k in (!KillList!) do (
         set "postKilled=0"
         call :log "  - [!msg_check_proc!]: %%~k"
         for /L %%i in (1,1,5) do (
             if "!postKilled!"=="0" (
                 call :process_manager "%%~k" "kill"
-                tasklist /fi "IMAGENAME eq %%~k" | findstr /i /b /c:"%%~k" >nul
+                tasklist /fi "IMAGENAME eq %%~k" /fo csv /nh | findstr /i /b /c:"\"%%~k\"" >nul
                 if errorlevel 1 (
-                    if %%i GTR 1 call :log "    => [!msg_success!]: %%~k !msg_info_ended! (%%i)¡C"
+                    if %%i GTR 1 call :log "    => [!msg_success!]: %%~k !msg_info_ended! (%%i)ã€‚"
                     set "postKilled=1"
                 ) else (
                     call :log "    [!] %%~k !msg_info_still_run! %%i..."
@@ -275,7 +324,7 @@ if "%UseOld%"=="1" (
 
 if "%MkLinkJ%"=="1" (
     if defined SaveList (
-        for %%i in (%SaveList%) do (
+        for %%i in (!SaveList!) do (
             call :is_path_safe "%%~i"
             if errorlevel 1 (
                 call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
@@ -287,7 +336,7 @@ if "%MkLinkJ%"=="1" (
 ) else (
     if defined SaveList (
         if not exist "%BakFolderName%" md "%BakFolderName%"
-        for %%i in (%SaveList%) do (
+        for %%i in (!SaveList!) do (
             call :is_path_safe "%%~i"
             if errorlevel 1 (
                 call :log "  - [!msg_title_warn!] !msg_unsafe_path!: %%~i"
@@ -301,30 +350,36 @@ if "%MkLinkJ%"=="1" (
 if defined RegKeyList (
     if not exist "%BakFolderName%" md "%BakFolderName%"
     call :log "!msg_reg_cleanup!"
-    for %%r in (%RegKeyList%) do (
+    for %%r in (!RegKeyList!) do (
         call :log "  - [!msg_bak_path!]: %%~r"
         call :reg_engine "%%~r" "backup"
+        if errorlevel 1 (
+            call :log "    [!] !msg_export_fail_keep! %%~r"
+        ) else (
         reg delete "%%~r" /f >nul 2>&1
         if !errorlevel!==0 (
-            call :log "    => [!msg_success!]: !msg_reg_cleaned!¡C"
+            call :log "    => [!msg_success!]: !msg_reg_cleaned!ã€‚"
         ) else (
             reg query "%%~r" >nul 2>&1
             if !errorlevel!==0 (
-                call :log "    [!] [!msg_fail!]: !msg_err_reg_perm!¡C"
+                call :log "    [!] [!msg_fail!]: !msg_err_reg_perm!ã€‚"
             ) else (
-                call :log "    => [!msg_skip!]: !msg_no_reg_path!¡C"
+                call :log "    => [!msg_skip!]: !msg_no_reg_path!ã€‚"
             )
+        )
         )
     )
 )
 
 call :log "!msg_info_cleaning!"
 if defined DelList (
-    for %%d in (%DelList%) do (
+    for %%d in (!DelList!) do (
         set "target=%%~d"
         call :is_path_safe "!target!" && call :item_remover "!target!" "Item"
     )
 )
+
+call :host_restore_all
 
 if defined AfterCMDList (
     call :log "  - [!msg_ext!]: !msg_step5_aftercmd!..."
@@ -337,77 +392,93 @@ if defined AfterCMDList (
 )
 
 call :log "!msg_finished!"
+if defined LockHeld rd "%~dp0.usb-lock" 2>nul
 if not defined StartLog if exist "!ActiveLog!" del /f /q "!ActiveLog!"
 
 timeout /t %ErrorTimeout% /nobreak
+if defined OrigCP chcp %OrigCP% >nul
 goto :eof
 
+rem è‡´å‘½éŒ¯èª¤çµæŸé»ï¼šé‡‹æ”¾é–å¾Œ exit /bï¼ˆè¢«å…¶ä»– bat call æ™‚åªçµæŸæœ¬è…³æœ¬ï¼‰
+:fatal_exit
+if defined LockHeld rd "%~dp0.usb-lock" 2>nul
+timeout /t %ErrorTimeout% /nobreak >nul 2>&1
+if defined OrigCP chcp %OrigCP% >nul
+exit /b 1
+
 rem ================================================================
-rem  ¥\¯à¤lµ{§Ç (Subroutines)
+rem  åŠŸèƒ½å­ç¨‹åº (Subroutines)
 rem ================================================================
 
 :InitLanguage
     if /i "%~1"=="TW" (
-        set "msg_log_header=±Ò°Ê¬ö¿ı"
-        set "msg_log_path=°õ¦æ¥Ø¿ı"
-        set "msg_title_err=±Ò°Ê¾¹¿ù»~"
-        set "msg_title_warn=±Ò°Ê¾¹Äµ§i"
-        set "msg_title_launcher=±Ò°Ê¾¹"
-        set "msg_err_noini=¿ù»~¡G§ä¤£¨ì³]©wÀÉ !IniFile!"
-        set "msg_err_norunexe=[¿ù»~] INI ¤ºªº RunExe °Ñ¼Æ¥¼³]©w¡C"
-        set "msg_err_missingexe=[¿ù»~] §ä¤£¨ì°õ¦æÀÉ:"
-        set "msg_err_checkini=½ĞÀË¬d ¡u!IniFile!¡v ³]©w¤º®e¡C"
-        set "msg_warn_notaskname=[Äµ§i] ¥¼³]©w ExeTaskName¡A¹w³]±Ä¥Î"
-        set "msg_info_quiet=[¸ê°T] ¤w±Ò°Ê¦wÀR¼Ò¦¡¡ADebug ¤w±j¨î°±¥Î¡C"
-        set "msg_info_mklink=[¸ê°T] ¤w±Ò°Ê±¾¸ü¼Ò¦¡ (MkLinkJ)¡AUseOld ¤w±j¨î°±¥Î¡C"
-        set "msg_err_running=[¿ù»~] ¥Dµ{¦¡¤w¦b°õ¦æ¤¤:"
-        set "msg_step1=[1/5] ¥¿¦b·Ç³ÆÀô¹Ò»P­Ó¤H³]©w..."
-        set "msg_step2=[3/5] ¥¿¦bÁÙ­ì­Ó¤H³]©w»P±¾¸üÀô¹Ò..."
-        set "msg_step3=[2/5] °õ¦æ±Ò°Ê«e¦Û©w¸q«ü¥O..."
-        set "msg_step3_skip=[2/5] µL¦Û©w¸q«ü¥O¡A¸õ¹L¡C"
-        set "msg_err_cmd_abort=[¤¤Â_] «ü¥O¥¢±Ñ¡A¤w¤¤¤î°õ¦æ¡C"
-        set "msg_step4=[4/5] ¥¿¦b±Ò°Êµ{§Ç:"
-        set "msg_step5=[5/5] °õ¦æ¦P¨B¦^¼g»P²ª¸ñ²M²z..."
-        set "msg_wait=µ¥«İ"
-        set "msg_trying_kill=¥¿¦b¹Á¸Õµ²§ô"
-        set "msg_err_kill_failed=[ÄY­«¿ù»~] µLªkµ²§ô¶iµ{:"
-        set "msg_err_kill_final=[ÄY­«Äµ§i] µLªk§¹¥şµ²§ô¶iµ{:"
-        set "msg_reg_restore=[µù¥Uªí] ¥¿¦bÁÙ­ìµù¥Uªí³]©w..."
-        set "msg_restore_item=ÁÙ­ì¶µ¥Ø"
-        set "msg_skip_item=¸õ¹L¶µ¥Ø"
-        set "msg_no_bak=µL¾ú¥v³Æ¥÷ÀÉ"
-        set "msg_success=¦¨¥\"
-        set "msg_fail=¥¢±Ñ"
-        set "msg_skip=¸õ¹L"
-        set "msg_ext=ÂX¥R"
-        set "msg_reg_imported=³]©w¤w¶×¤J"
-        set "msg_err_code=¶×¤J¹Lµ{¦^¶Ç¿ù»~½X"
-        set "msg_mode_wait=[ºÊ±±¼Ò¦¡] ¨Ï¥Î start /wait (³Q°Êµ¥«İ)..."
-        set "msg_mode_loop=[ºÊ±±¼Ò¦¡] ¨Ï¥Î tasklist ´`Àô (¥D°ÊºÊ±±)..."
-        set "msg_info_waiting=[¸ê°T] ºÊ±±¤¤¡Aµ¥«İµ{¦¡µ²§ô..."
-        set "msg_info_closed=[µ²§ô] °»´ú¨ìµ{¦¡¤wÃö³¬¡C"
-        set "msg_info_killing=[¸ê°T] ¥¿¦b²M²z´İ¯d­I´º¶iµ{..."
-        set "msg_check_proc=ÀË¬d¶iµ{"
-        set "msg_info_ended=¤wµ²§ô"
-        set "msg_info_still_run=¤´¦b¹B¦æ¡A·Ç³Æ­«±ş"
-        set "msg_info_useold=[«OÀI] ¥¿¦b±NÂÂ³Æ¥÷²¾¦Ü"
-        set "msg_reg_cleanup=[µù¥Uªí] ¥¿¦b³B²zµù¥Uªí³]©w³Æ¥÷»P²M²z..."
-        set "msg_bak_path=³Æ¥÷¸ô®|"
-        set "msg_reg_cleaned=¥D¾÷µù¥Uªí¶µ¤w²M²z"
-        set "msg_err_reg_perm=µLªk§R°£µù¥Uªí¶µ¡A½ĞÀË¬dÅv­­"
-        set "msg_no_reg_path=¥D¾÷µL¹ïÀ³¸ô®|¡AµL»İ²M²z"
-        set "msg_info_cleaning=[¸ê°T] ¥¿¦b²M²z¹q¸£¤Wªº²ª¸ñ..."
-        set "msg_step5_aftercmd=°õ¦æµ²§ô«á¦Û©w¸q«ü¥O"
-        set "msg_unsafe_path=¸ô®|¤£¦b¥Õ¦W³æ¤º¡A¤w²¤¹L"
-        set "msg_finished=[§¹¦¨] ©Ò¦³§@·~¤wµ²§ô¡C"
-        set "msg_debug_wait=[DEBUG WAIT] ÀË¬d¤W¦C°T®§¡A«ö¥ô·NÁäÄ~Äò..."
-        set "msg_mount_ok=±¾¸ü¦¨¥\"
-        set "msg_mount_fail=±¾¸ü¥¢±Ñ"
-        set "msg_dir_restore=¥Ø¿ıÁÙ­ì"
-        set "msg_file_restore=ÀÉ®×ÁÙ­ì"
-        set "msg_unmount_ok=¨ø¸ü§¹¦¨"
-        set "msg_dir_clean=²M²z¥Ø¿ı"
-        set "msg_file_bak=ÀÉ®×³Æ¥÷"
+        set "msg_log_header=å•Ÿå‹•ç´€éŒ„"
+        set "msg_log_path=åŸ·è¡Œç›®éŒ„"
+        set "msg_title_err=å•Ÿå‹•å™¨éŒ¯èª¤"
+        set "msg_title_warn=å•Ÿå‹•å™¨è­¦å‘Š"
+        set "msg_title_launcher=å•Ÿå‹•å™¨"
+        set "msg_err_noini=éŒ¯èª¤ï¼šæ‰¾ä¸åˆ°è¨­å®šæª” !IniFile!"
+        set "msg_err_norunexe=[éŒ¯èª¤] INI å…§çš„ RunExe åƒæ•¸æœªè¨­å®šã€‚"
+        set "msg_err_missingexe=[éŒ¯èª¤] æ‰¾ä¸åˆ°åŸ·è¡Œæª”:"
+        set "msg_err_checkini=è«‹æª¢æŸ¥ ã€Œ!IniFile!ã€ è¨­å®šå…§å®¹ã€‚"
+        set "msg_warn_notaskname=[è­¦å‘Š] æœªè¨­å®š ExeTaskNameï¼Œé è¨­æ¡ç”¨"
+        set "msg_info_quiet=[è³‡è¨Š] å·²å•Ÿå‹•å®‰éœæ¨¡å¼ï¼ŒDebug å·²å¼·åˆ¶åœç”¨ã€‚"
+        set "msg_info_mklink=[è³‡è¨Š] å·²å•Ÿå‹•æ›è¼‰æ¨¡å¼ (MkLinkJ)ï¼ŒUseOld å·²å¼·åˆ¶åœç”¨ã€‚"
+        set "msg_err_running=[éŒ¯èª¤] ä¸»ç¨‹å¼å·²åœ¨åŸ·è¡Œä¸­:"
+        set "msg_step1=[1/5] æ­£åœ¨æº–å‚™ç’°å¢ƒèˆ‡å€‹äººè¨­å®š..."
+        set "msg_step2=[3/5] æ­£åœ¨é‚„åŸå€‹äººè¨­å®šèˆ‡æ›è¼‰ç’°å¢ƒ..."
+        set "msg_step3=[2/5] åŸ·è¡Œå•Ÿå‹•å‰è‡ªå®šç¾©æŒ‡ä»¤..."
+        set "msg_step3_skip=[2/5] ç„¡è‡ªå®šç¾©æŒ‡ä»¤ï¼Œè·³éã€‚"
+        set "msg_err_cmd_abort=[ä¸­æ–·] æŒ‡ä»¤å¤±æ•—ï¼Œå·²ä¸­æ­¢åŸ·è¡Œã€‚"
+        set "msg_step4=[4/5] æ­£åœ¨å•Ÿå‹•ç¨‹åº:"
+        set "msg_step5=[5/5] åŸ·è¡ŒåŒæ­¥å›å¯«èˆ‡ç—•è·¡æ¸…ç†..."
+        set "msg_wait=ç­‰å¾…"
+        set "msg_trying_kill=æ­£åœ¨å˜—è©¦çµæŸ"
+        set "msg_err_kill_failed=[åš´é‡éŒ¯èª¤] ç„¡æ³•çµæŸé€²ç¨‹:"
+        set "msg_err_kill_final=[åš´é‡è­¦å‘Š] ç„¡æ³•å®Œå…¨çµæŸé€²ç¨‹:"
+        set "msg_reg_restore=[è¨»å†Šè¡¨] æ­£åœ¨é‚„åŸè¨»å†Šè¡¨è¨­å®š..."
+        set "msg_restore_item=é‚„åŸé …ç›®"
+        set "msg_skip_item=è·³éé …ç›®"
+        set "msg_no_bak=ç„¡æ­·å²å‚™ä»½æª”"
+        set "msg_success=æˆåŠŸ"
+        set "msg_fail=å¤±æ•—"
+        set "msg_skip=è·³é"
+        set "msg_ext=æ“´å……"
+        set "msg_reg_imported=è¨­å®šå·²åŒ¯å…¥"
+        set "msg_err_code=åŒ¯å…¥éç¨‹å›å‚³éŒ¯èª¤ç¢¼"
+        set "msg_mode_wait=[ç›£æ§æ¨¡å¼] ä½¿ç”¨ start /wait (è¢«å‹•ç­‰å¾…)..."
+        set "msg_mode_loop=[ç›£æ§æ¨¡å¼] ä½¿ç”¨ tasklist å¾ªç’° (ä¸»å‹•ç›£æ§)..."
+        set "msg_info_waiting=[è³‡è¨Š] ç›£æ§ä¸­ï¼Œç­‰å¾…ç¨‹å¼çµæŸ..."
+        set "msg_info_closed=[çµæŸ] åµæ¸¬åˆ°ç¨‹å¼å·²é—œé–‰ã€‚"
+        set "msg_info_killing=[è³‡è¨Š] æ­£åœ¨æ¸…ç†æ®˜ç•™èƒŒæ™¯é€²ç¨‹..."
+        set "msg_check_proc=æª¢æŸ¥é€²ç¨‹"
+        set "msg_info_ended=å·²çµæŸ"
+        set "msg_info_still_run=ä»åœ¨é‹è¡Œï¼Œæº–å‚™é‡æ®º"
+        set "msg_info_useold=[ä¿éšª] æ­£åœ¨å°‡èˆŠå‚™ä»½ç§»è‡³"
+        set "msg_reg_cleanup=[è¨»å†Šè¡¨] æ­£åœ¨è™•ç†è¨»å†Šè¡¨è¨­å®šå‚™ä»½èˆ‡æ¸…ç†..."
+        set "msg_bak_path=å‚™ä»½è·¯å¾‘"
+        set "msg_reg_cleaned=ä¸»æ©Ÿè¨»å†Šè¡¨é …å·²æ¸…ç†"
+        set "msg_err_reg_perm=ç„¡æ³•åˆªé™¤è¨»å†Šè¡¨é …ï¼Œè«‹æª¢æŸ¥æ¬Šé™"
+        set "msg_no_reg_path=ä¸»æ©Ÿç„¡å°æ‡‰è·¯å¾‘ï¼Œç„¡éœ€æ¸…ç†"
+        set "msg_info_cleaning=[è³‡è¨Š] æ­£åœ¨æ¸…ç†é›»è…¦ä¸Šçš„ç—•è·¡..."
+        set "msg_step5_aftercmd=åŸ·è¡ŒçµæŸå¾Œè‡ªå®šç¾©æŒ‡ä»¤"
+        set "msg_unsafe_path=è·¯å¾‘ä¸åœ¨ç™½åå–®å…§ï¼Œå·²ç•¥é"
+        set "msg_finished=[å®Œæˆ] æ‰€æœ‰ä½œæ¥­å·²çµæŸã€‚"
+        set "msg_debug_wait=[DEBUG WAIT] æª¢æŸ¥ä¸Šåˆ—è¨Šæ¯ï¼ŒæŒ‰ä»»æ„éµç¹¼çºŒ..."
+        set "msg_mount_ok=æ›è¼‰æˆåŠŸ"
+        set "msg_mount_fail=æ›è¼‰å¤±æ•—"
+        set "msg_dir_restore=ç›®éŒ„é‚„åŸ"
+        set "msg_file_restore=æª”æ¡ˆé‚„åŸ"
+        set "msg_unmount_ok=å¸è¼‰å®Œæˆ"
+        set "msg_dir_clean=æ¸…ç†ç›®éŒ„"
+        set "msg_file_bak=æª”æ¡ˆå‚™ä»½"
+        set "msg_copy_fail_keep=[è­¦å‘Š] è¤‡è£½å¤±æ•—ï¼Œä¿ç•™ä¾†æºä¸åˆªé™¤:"
+        set "msg_export_fail_keep=[è­¦å‘Š] ç™»éŒ„æª”åŒ¯å‡ºå¤±æ•—ï¼Œä¿ç•™ä¸»æ©Ÿéµå€¼ä¸åˆªé™¤:"
+        set "msg_restore_fail_back=[è­¦å‘Š] é‚„åŸå¤±æ•—ï¼Œå·²æŠŠä¸»æ©ŸåŸè³‡æ–™ç§»å›:"
+        set "msg_tmp_exists=[è­¦å‘Š] æš«å­˜é …ç›®å·²å­˜åœ¨ï¼Œç•¥éæ­¤é …:"
+        set "msg_first_run_host=[æ³¨æ„] ç„¡å‚™ä»½è³‡æ–™ï¼Œå°‡ä½¿ç”¨ä¸»æ©Ÿç¾æœ‰è³‡æ–™ä¸¦æ–¼çµæŸæ™‚ç§»å…¥å‚™ä»½å€:"
+        set "msg_hostbak_stranded=[è­¦å‘Š] ä¸»æ©Ÿå‚™ä»½æœªé‚„åŸï¼ˆåŸä½ç½®ä»è¢«å ç”¨ï¼‰ï¼Œè«‹æ‰‹å‹•è™•ç†:"
+        set "msg_lock_exists=[éŒ¯èª¤] å¦ä¸€å€‹å•Ÿå‹•å™¨æ­£åœ¨åŸ·è¡Œï¼ˆæˆ–ä¸Šæ¬¡ç•°å¸¸çµæŸæ®˜ç•™é–å®šï¼‰ï¼Œè«‹ç¢ºèªå¾Œåˆªé™¤ .usb-lock è³‡æ–™å¤¾å†è©¦ã€‚"
     ) else (
         set "msg_log_header=Launch Log"
         set "msg_log_path=Directory"
@@ -469,6 +540,13 @@ rem ================================================================
         set "msg_unmount_ok=Unmount Success"
         set "msg_dir_clean=Dir Cleaned"
         set "msg_file_bak=File Backed up"
+        set "msg_copy_fail_keep=[Warning] Copy failed, source kept:"
+        set "msg_export_fail_keep=[Warning] Registry export failed, host key kept:"
+        set "msg_restore_fail_back=[Warning] Restore failed, host data moved back:"
+        set "msg_tmp_exists=[Warning] Temp item already exists, skipped:"
+        set "msg_first_run_host=[Note] No backup yet, host data will be used and moved into backup at exit:"
+        set "msg_hostbak_stranded=[Warning] Host backup not restored (original path still occupied), handle manually:"
+        set "msg_lock_exists=[Error] Another launcher is running (or stale lock). Delete the .usb-lock folder and retry."
     )
 goto :eof
 
@@ -476,45 +554,87 @@ goto :eof
     set "item=%~1"
     set "action=%~2"
     call :get_full_path "!item!" "srcPath" "dataPath"
-    if /i "!action!"=="restore" (
-        if exist "!srcPath!\" ( rd /s /q "!srcPath!" >nul 2>&1 )
-        if exist "!srcPath!" ( del /f /q "!srcPath!" >nul 2>&1 )
-        call :make_parent_dir "!srcPath!"
-        if "%MkLinkJ%"=="1" (
-            if exist "!dataPath!" if not exist "!dataPath!\" ( goto :restore_file_mode )
-            if not exist "!dataPath!\" md "!dataPath!" >nul 2>&1
-            mklink /j "!srcPath!" "!dataPath!" >nul 2>&1 && (
-                call :log "  - [!msg_mount_ok!]: !item!"
-            ) || (
-                call :log "  - [!msg_mount_fail!]: !item!"
-            )
-        ) else (
-            :restore_file_mode
-            if exist "!dataPath!\" (
-                xcopy "!dataPath!" "!srcPath!\" /I /E /Y /C /Q >nul 2>&1
-                call :log "  - [!msg_dir_restore!]: !item!"
-            ) else if exist "!dataPath!" (
-                copy /y "!dataPath!" "!srcPath!" >nul 2>&1
-                call :log "  - [!msg_file_restore!]: !item!"
-            )
-        )
+    if /i "!action!"=="restore" goto :link_restore
+    if /i "!action!"=="backup" goto :link_backup
+goto :eof
+
+rem é‚„åŸï¼šå…ˆæŠŠä¸»æ©Ÿæ—¢æœ‰é …ç›®æ”¹åæš«å­˜ï¼Œæ›è¼‰/è¤‡è£½æˆåŠŸæ‰åˆªæš«å­˜ï¼Œå¤±æ•—æ”¹å›ä¾†
+:link_restore
+    set "tmpPath=!srcPath!.usb-tmp"
+    if exist "!tmpPath!" (
+        call :log "  - !msg_tmp_exists! !tmpPath!"
         goto :eof
     )
-    if /i "!action!"=="backup" (
-        if not exist "!srcPath!" exit /b
-        rd "!srcPath!" >nul 2>&1 && (
-            call :log "  - [!msg_unmount_ok!]: !item!"
-            exit /b
+    if exist "!srcPath!" (
+        move "!srcPath!" "!tmpPath!" >nul 2>&1
+        if errorlevel 1 (
+            call :log "  - !msg_restore_fail_back! !item!"
+            goto :eof
         )
-        if exist "!srcPath!\" (
-            rd /s /q "!srcPath!" >nul 2>&1
-            call :log "  - [!msg_dir_clean!]: !item!"
-        ) else (
-            copy /y "!srcPath!" "!dataPath!" >nul 2>&1
-            del /f /q "!srcPath!" >nul 2>&1
-            call :log "  - [!msg_file_bak!]: !item!"
+    )
+    call :make_parent_dir "!srcPath!"
+    if not "%MkLinkJ%"=="1" goto :link_restore_copy
+    if exist "!dataPath!" if not exist "!dataPath!\" goto :link_restore_copy
+    if not exist "!dataPath!" (
+        for %%f in ("!srcPath!") do set "srcExt=%%~xf"
+        if defined srcExt (
+            call :make_parent_dir "!dataPath!"
+            type nul > "!dataPath!"
+            goto :link_restore_copy
         )
+    )
+    if not exist "!dataPath!\" md "!dataPath!" >nul 2>&1
+    mklink /j "!srcPath!" "!dataPath!" >nul 2>&1
+    if errorlevel 1 goto :link_restore_fail
+    call :log "  - [!msg_mount_ok!]: !item!"
+    goto :link_restore_done
+:link_restore_copy
+    if exist "!dataPath!\" (
+        xcopy "!dataPath!" "!srcPath!\" /I /E /Y /C /Q >nul 2>&1
+        if errorlevel 1 goto :link_restore_fail
+        call :log "  - [!msg_dir_restore!]: !item!"
+    ) else if exist "!dataPath!" (
+        copy /y "!dataPath!" "!srcPath!" >nul 2>&1
+        if errorlevel 1 goto :link_restore_fail
+        call :log "  - [!msg_file_restore!]: !item!"
+    )
+:link_restore_done
+    if exist "!tmpPath!" call :item_remover "!tmpPath!" "Item"
+goto :eof
+:link_restore_fail
+    call :log "  - [!msg_mount_fail!]: !item!"
+    if exist "!srcPath!" call :item_remover "!srcPath!" "Item"
+    if exist "!tmpPath!" (
+        move "!tmpPath!" "!srcPath!" >nul 2>&1
+        call :log "  - !msg_restore_fail_back! !item!"
+    )
+goto :eof
+
+rem å‚™ä»½ï¼šjunction ç›´æ¥å¸è¼‰ï¼›çœŸå¯¦ç›®éŒ„/æª”æ¡ˆå…ˆè¤‡è£½å› MyDataï¼ŒæˆåŠŸæ‰åˆª
+:link_backup
+    if not exist "!srcPath!" goto :eof
+    rd "!srcPath!" >nul 2>&1
+    if not exist "!srcPath!" (
+        call :log "  - [!msg_unmount_ok!]: !item!"
         goto :eof
+    )
+    if exist "!srcPath!\" (
+        xcopy "!srcPath!" "!dataPath!\" /I /E /Y /C /Q >nul 2>&1
+        if errorlevel 1 (
+            call :log "  - !msg_copy_fail_keep! !item!"
+            goto :eof
+        )
+        call :item_remover "!srcPath!" "Item"
+        call :log "  - [!msg_dir_clean!]: !item!"
+    ) else (
+        call :make_parent_dir "!dataPath!"
+        copy /y "!srcPath!" "!dataPath!" >nul 2>&1
+        if errorlevel 1 (
+            call :log "  - !msg_copy_fail_keep! !item!"
+            goto :eof
+        )
+        del /f /q "!srcPath!" >nul 2>&1
+        call :log "  - [!msg_file_bak!]: !item!"
     )
 goto :eof
 
@@ -527,18 +647,49 @@ goto :eof
     set "item=%~1"
     set "action=%~2"
     call :get_full_path "!item!" "srcPath" "dataPath"
-    if "!action!"=="restore" (
-        if exist "!dataPath!" (
-            call :log "  - !msg_file_restore!: !item!"
-            call :copy_file "!dataPath!" "!srcPath!"
-        )
-    ) else (
-        if exist "!srcPath!" (
-            call :log "  - !msg_file_bak!: !item!"
-            call :copy_file "!srcPath!" "!dataPath!"
-            call :item_remover "!srcPath!" "Item"
+    if /i "!action!"=="restore" goto :sync_restore
+    if /i "!action!"=="backup" goto :sync_backup
+goto :eof
+
+rem é‚„åŸï¼šæœ‰å‚™ä»½æ‰åšä¹¾æ·¨æ›¿æ›ï¼ˆä¸»æ©ŸèˆŠé …ç›®å…ˆæ”¹åæš«å­˜ï¼Œè¤‡è£½æˆåŠŸæ‰åˆªï¼‰
+:sync_restore
+    if not exist "!dataPath!" (
+        if exist "!srcPath!" call :log "  - !msg_first_run_host! !item!"
+        goto :eof
+    )
+    set "tmpPath=!srcPath!.usb-tmp"
+    if exist "!tmpPath!" (
+        call :log "  - !msg_tmp_exists! !tmpPath!"
+        goto :eof
+    )
+    if exist "!srcPath!" (
+        move "!srcPath!" "!tmpPath!" >nul 2>&1
+        if errorlevel 1 (
+            call :log "  - !msg_restore_fail_back! !item!"
+            goto :eof
         )
     )
+    call :log "  - !msg_file_restore!: !item!"
+    call :copy_file "!dataPath!" "!srcPath!"
+    if errorlevel 1 (
+        call :log "  - !msg_copy_fail_keep! !item!"
+        if exist "!srcPath!" call :item_remover "!srcPath!" "Item"
+        if exist "!tmpPath!" move "!tmpPath!" "!srcPath!" >nul 2>&1
+        goto :eof
+    )
+    if exist "!tmpPath!" call :item_remover "!tmpPath!" "Item"
+goto :eof
+
+rem å‚™ä»½ï¼šè¤‡è£½æˆåŠŸæ‰åˆªä¸»æ©Ÿé …ç›®
+:sync_backup
+    if not exist "!srcPath!" goto :eof
+    call :log "  - !msg_file_bak!: !item!"
+    call :copy_file "!srcPath!" "!dataPath!"
+    if errorlevel 1 (
+        call :log "  - !msg_copy_fail_keep! !item!"
+        goto :eof
+    )
+    call :item_remover "!srcPath!" "Item"
 goto :eof
 
 :get_full_path
@@ -551,40 +702,50 @@ goto :eof
 goto :eof
 
 rem ---------------------------------------------------------------
-rem  :is_path_safe  <¸ô®|>
-rem  ¥Õ¦W³æ¼Ò¦¡¡G¶È¤¹³\ %UserProfile% / %AppData% / %LocalAppData% ¤§¤Uªº¤l¸ô®|¡C
-rem  ¦^¶Ç errorlevel 0 = ¦w¥ş¡F1 = ¤£¦w¥ş¡]©I¥sºİÀ³¼g¤JÄµ§i¨Ã²¤¹L¸Ó¶µ¥Ø¡^¡C
+rem  :is_path_safe  <è·¯å¾‘>
+rem  ç™½åå–®æ¨¡å¼ï¼šåƒ…å…è¨± %UserProfile% / %AppData% / %LocalAppData% ä¹‹ä¸‹çš„å­è·¯å¾‘ã€‚
+rem  å›å‚³ errorlevel 0 = å®‰å…¨ï¼›1 = ä¸å®‰å…¨ï¼ˆå‘¼å«ç«¯æ‡‰å¯«å…¥è­¦å‘Šä¸¦ç•¥éè©²é …ç›®ï¼‰ã€‚
 rem ---------------------------------------------------------------
 :is_path_safe
     set "p=%~1"
     if "!p!"=="" exit /b 1
-    rem ¥h°£µ²§À¤Ï±×½u¡]ºÏºĞ¾÷®Ú¥Ø¿ı C:\ ¤£³B²z¡A¥æ¥Ñ¤U¤è¾×¤U¡^
+    rem å»é™¤çµå°¾åæ–œç·šï¼ˆç£ç¢Ÿæ©Ÿæ ¹ç›®éŒ„ C:\ ä¸è™•ç†ï¼Œäº¤ç”±ä¸‹æ–¹æ“‹ä¸‹ï¼‰
     if not "!p:~3!"=="" if "!p:~-1!"=="\" set "p=!p:~0,-1!"
-    rem ¥²¶·¬Oµ´¹ï¸ô®|¡]ºÏºĞ¾÷¥N¸¹ + :\¡^¡FUNC »P¬Û¹ï¸ô®|¦b¦¹¾×¤U
+    rem å¿…é ˆæ˜¯çµ•å°è·¯å¾‘ï¼ˆç£ç¢Ÿæ©Ÿä»£è™Ÿ + :\ï¼‰ï¼›UNC èˆ‡ç›¸å°è·¯å¾‘åœ¨æ­¤æ“‹ä¸‹
     if not "!p:~1,2!"==":\" exit /b 1
-    rem ºÏºĞ¾÷®Ú¥Ø¿ı¡]C:\ ©Î D:\ µ¥¡^
+    rem ç£ç¢Ÿæ©Ÿæ ¹ç›®éŒ„ï¼ˆC:\ æˆ– D:\ ç­‰ï¼‰
     if "!p:~3!"=="" exit /b 1
-    rem ©Úµ´ .. ¸ô®|¸õ²æ
+    rem æ‹’çµ• .. è·¯å¾‘è·³è„«
     set "pNoDot=!p:\..=!"
     if not "!pNoDot!"=="!p!" exit /b 1
-    rem ¥Õ¦W³æ¡G¥²¶·¦ì©ó¤U¦C®Ú¥Ø¿ı¤§¤U¡]«eºó¤ñ¹ï¡A¥B¤£±o¬°®Ú¥Ø¿ı¥»¨­¡^
+    rem ç™½åå–®ï¼šå¿…é ˆä½æ–¼ä¸‹åˆ—æ ¹ç›®éŒ„ä¹‹ä¸‹ï¼ˆå‰ç¶´æ¯”å°ï¼Œä¸”ä¸å¾—ç‚ºæ ¹ç›®éŒ„æœ¬èº«ï¼‰
     set "pSafe=0"
-    for %%g in ("%UserProfile%" "%AppData%" "%LocalAppData%") do (
+    for %%g in ("%UserProfile%" "%AppData%" "%LocalAppData%" "%ProgramData%" "%Public%") do (
         if "!pSafe!"=="0" (
             call :str_starts_with "!p!" "%%~g\"
             if not errorlevel 1 set "pSafe=1"
         )
     )
+    if "!pSafe!"=="0" if defined AllowList (
+        for %%g in (!AllowList!) do (
+            if "!pSafe!"=="0" (
+                set "allowRoot=%%~g"
+                if not "!allowRoot:~-1!"=="\" set "allowRoot=!allowRoot!\"
+                call :str_starts_with "!p!" "!allowRoot!"
+                if not errorlevel 1 set "pSafe=1"
+            )
+        )
+    )
     if not "!pSafe!"=="1" exit /b 1
-    rem ¶Â¦W³æ¡Gºë½T¤ñ¹ï¡]¶Èªı¾×®Ú¥Ø¿ı¥»¨­¡A¤£ªı¾×¨ä¤l¥Ø¿ı¡^
+    rem é»‘åå–®ï¼šç²¾ç¢ºæ¯”å°ï¼ˆåƒ…é˜»æ“‹æ ¹ç›®éŒ„æœ¬èº«ï¼Œä¸é˜»æ“‹å…¶å­ç›®éŒ„ï¼‰
     for %%g in ("%UserProfile%\AppData" "%AppData%" "%LocalAppData%" "%Temp%" "%UserProfile%\Desktop" "%UserProfile%\Documents" "%UserProfile%\Downloads" "%UserProfile%\Pictures" "%UserProfile%\OneDrive" "%UserProfile%\Music" "%UserProfile%\Videos") do (
         if /i "!p!"=="%%~g" exit /b 1
     )
 exit /b 0
 
 rem ---------------------------------------------------------------
-rem  :str_starts_with  <¦r¦ê> <«eºó>
-rem  ¦^¶Ç errorlevel 0 = ¦r¦ê¥H«eºó¶}ÀY¡]¤£¤À¤j¤p¼g¡^¡F1 = §_
+rem  :str_starts_with  <å­—ä¸²> <å‰ç¶´>
+rem  å›å‚³ errorlevel 0 = å­—ä¸²ä»¥å‰ç¶´é–‹é ­ï¼ˆä¸åˆ†å¤§å°å¯«ï¼‰ï¼›1 = å¦
 rem ---------------------------------------------------------------
 :str_starts_with
     set "swHay=%~1"
@@ -601,13 +762,19 @@ exit /b 1
 
 :reg_engine
     set "rKey=%~1" & set "action=%~2"
-    set "rFileName=%BakFolderName%\!rKey:\=_!.reg"
+    set "rKeyEsc=!rKey:_=__!"
+        set "rFileName=%BakFolderName%\!rKeyEsc:\=_!.reg"
     if "!action!"=="restore" (
-        if exist "!rFileName!" reg import "!rFileName!" >nul 2>&1
+        if not exist "!rFileName!" if exist "%BakFolderName%\!rKey:\=_!.reg" set "rFileName=%BakFolderName%\!rKey:\=_!.reg"
+        if exist "!rFileName!" (
+            reg delete "!rKey!" /f >nul 2>&1
+            reg import "!rFileName!" >nul 2>&1
+        )
     ) else (
         reg export "!rKey!" "!rFileName!" /y >nul 2>&1
     )
-goto :eof
+    set "rc=!errorlevel!"
+exit /b %rc%
 
 :item_remover
     set "targetPath=%~1" & set "displayName=%~2"
@@ -630,15 +797,33 @@ goto :eof
         )
     )
     if not exist "!targetPath!" (
-        call :log "    => [!msg_success!]: !msg_info_ended!¡C"
+        call :log "    => [!msg_success!]: !msg_info_ended!ã€‚"
     ) else (
-        call :log "    => [!msg_fail!]: !msg_err_kill_final!¡C"
+        call :log "    => [!msg_fail!]: !msg_err_kill_final!ã€‚"
+    )
+goto :eof
+
+:monitor_loop
+    rem å…ˆç­‰ç¨‹åºå‡ºç¾ï¼ˆæœ€å¤š StartDelay ç§’ï¼‰ï¼Œé¿å…æ…¢å•Ÿå‹•è¢«èª¤åˆ¤å·²é—œé–‰
+    set "waited=0"
+    :monitor_wait_appear
+    tasklist /fi "IMAGENAME eq %ExeTaskName%" /fo csv /nh | findstr /i /b /c:"\"%ExeTaskName%\"" >nul
+    if !errorlevel!==0 goto :monitor_wait_exit
+    if !waited! GEQ %StartDelay% goto :eof
+    timeout /t 1 /nobreak >nul 2>&1
+    set /a waited+=1
+    goto :monitor_wait_appear
+    :monitor_wait_exit
+    tasklist /fi "IMAGENAME eq %ExeTaskName%" /fo csv /nh | findstr /i /b /c:"\"%ExeTaskName%\"" >nul
+    if !errorlevel!==0 (
+        timeout /t %MonitorInterval% /nobreak >nul 2>&1
+        goto :monitor_wait_exit
     )
 goto :eof
 
 :process_manager
     set "targetName=%~1" & set "mode=%~2" & set "isFound=0"
-    tasklist /fi "IMAGENAME eq !targetName!" | find /i "!targetName!" >nul
+    tasklist /fi "IMAGENAME eq !targetName!" /fo csv /nh | findstr /i /b /c:"\"!targetName!\"" >nul
     if !errorlevel!==0 (
         set "isFound=1"
         if "!mode!"=="kill" (
@@ -673,7 +858,8 @@ exit /b 0
     set "cn1=%~1" & set "cn2=%~2"
     for %%f in ("%cn2%") do if not exist "%%~dpf" md "%%~dpf"
     if exist "%cn1%\" ( xcopy "%cn1%" "%cn2%\" /I /E /Y /C /Q >nul ) else ( copy /Y "%cn1%" "%cn2%" >nul )
-goto :eof
+    set "rc=!errorlevel!"
+exit /b %rc%
 
 :POPUP_MSG
 set "tmpContent=%~1"
@@ -681,7 +867,7 @@ set "tmpTitle=%~2"
 set "isExit=%~3"
 if "%isExit%"=="1" ( set "msgType=4112" ) else ( set "msgType=4144" )
 mshta vbscript:Execute("msgbox ""%tmpContent%"",%msgType%,""%tmpTitle%"":close")
-if "%isExit%"=="1" ( timeout /t %ErrorTimeout% & exit )
+if "%isExit%"=="1" goto :fatal_exit
 goto :eof
 
 :log
@@ -692,4 +878,93 @@ goto :eof
         echo    !msg_debug_wait!
         pause >nul
     )
+goto :eof
+
+rem ---------------------------------------------------------------
+rem ---------------------------------------------------------------
+rem  :host_backup_all / :host_restore_all  (HostBackup=1)
+rem  Rename existing SaveList items in place to "<path>.usb-hostbak" on the SAME
+rem  drive (instant rename, zero file copy), then rename back after cleanup.
+rem  HostBackup=0 skips this (SaveList deletes host data directly).
+rem ---------------------------------------------------------------
+:host_backup_all
+    if /i not "%HostBackup%"=="1" goto :eof
+    if not defined SaveList goto :eof
+    for %%i in (!SaveList!) do (
+        call :is_path_safe "%%~i"
+        if not errorlevel 1 (
+            call :get_full_path "%%~i" "hbSrc" "hbData"
+            set "hbDst=!hbSrc!.usb-hostbak"
+            if exist "!hbDst!" (
+                call :log "  - [!msg_title_warn!] Host backup already exists, skipped: !hbDst!"
+            ) else if exist "!hbSrc!" (
+                move "!hbSrc!" "!hbDst!" >nul 2>&1
+                if errorlevel 1 (
+                    call :log "  - [!msg_title_warn!] Cannot rename host item: !hbSrc!"
+                ) else (
+                    call :log "  - [!msg_file_bak!]: !hbSrc! -> !hbDst!"
+                )
+            )
+        )
+    )
+goto :eof
+
+:host_restore_all
+    if /i not "%HostBackup%"=="1" goto :eof
+    if not defined SaveList goto :eof
+    for %%i in (!SaveList!) do (
+        call :is_path_safe "%%~i"
+        if not errorlevel 1 (
+            call :get_full_path "%%~i" "hbSrc" "hbData"
+            set "hbDst=!hbSrc!.usb-hostbak"
+            if exist "!hbDst!" if not exist "!hbSrc!" (
+                move "!hbDst!" "!hbSrc!" >nul 2>&1
+                if errorlevel 1 (
+                    call :log "  - [!msg_title_warn!] Cannot restore host item: !hbDst!"
+                ) else (
+                    call :log "  - [!msg_dir_restore!]: !hbSrc!"
+                )
+            ) else if exist "!hbDst!" (
+                call :log "  - !msg_hostbak_stranded! !hbDst!"
+            )
+        )
+    )
+goto :eof
+
+rem ---------------------------------------------------------------
+rem  :rtrim <è®Šæ•¸å>  å»é™¤è©²è®Šæ•¸å€¼å°¾ç«¯ç©ºæ ¼
+rem ---------------------------------------------------------------
+:rtrim
+    set "rt=!%~1!"
+    :rtrim_loop
+    if "!rt:~-1!"==" " (
+        set "rt=!rt:~0,-1!"
+        goto :rtrim_loop
+    )
+    set "%~1=!rt!"
+goto :eof
+
+rem ---------------------------------------------------------------
+rem  :check_num <è®Šæ•¸å> <é è¨­å€¼>  éç´”æ•¸å­—å°±å›é è¨­å€¼
+rem ---------------------------------------------------------------
+:check_num
+    set "cnVal=!%~1!"
+    if "!cnVal!"=="" set "cnVal=%~2"
+    for /f "delims=0123456789" %%x in ("!cnVal!") do set "cnVal=%~2"
+    set "%~1=!cnVal!"
+goto :eof
+
+rem ---------------------------------------------------------------
+rem  :dedupe_list <è®Šæ•¸å>  æ¸…å–®å»é‡ï¼ˆä¸åˆ†å¤§å°å¯«ï¼Œä¿ç•™å…ˆå‡ºç¾è€…ï¼‰
+rem ---------------------------------------------------------------
+:dedupe_list
+    set "srcList=!%~1!"
+    if not defined srcList goto :eof
+    set "dstList="
+    for %%i in (!srcList!) do (
+        set "dup=0"
+        for %%j in (!dstList!) do if /i "%%~i"=="%%~j" set "dup=1"
+        if "!dup!"=="0" set "dstList=!dstList! "%%~i""
+    )
+    set "%~1=!dstList!"
 goto :eof

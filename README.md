@@ -32,6 +32,8 @@ One-Click Launch: Use the USB launcher to automate the restoration of settings, 
 ## 🚀 Key Features
 
 * **Dual Storage Modes**: Supports both "Physical File Sync" and **MkLinkJ (Junction)** mounting modes, providing high-performance solutions for data-heavy applications.
+* **Flexible Launch Options**: Optional `RunArgs` (command-line arguments, with `%RANDOM%` re-expanded on every launch) and `RunDir` (working directory) let you launch apps that require specific parameters or a specific working directory without extra helper scripts. Both are optional, so existing configurations remain unchanged.
+* **Optional Host Data Preservation**: `HostBackup=1` renames any existing host data listed in `[SaveList]` in place to `<path>.usb-hostbak` on the same drive (instant rename, no file copy) before launch, then renames it back after cleanup; `HostBackup=0` (default) keeps the original behavior of removing host data directly.
 * **Registry Portability**: Automatically backs up, restores, and cleans up Windows Registry keys upon exit.
 * **Dynamic Command Chains**: Supports multiple custom commands before and after the main program execution (separated by the `|` symbol).
 * **Robust Process Monitoring**: Actively monitors program status to ensure all background "zombie processes" are terminated before final backup.
@@ -79,16 +81,23 @@ Automated Distribution: Run the tool to automatically create folders in the targ
 ```text
 The launcher is entirely driven by the start.ini file.
 [Config]
-; Main executable path
+; Main executable path (relative to this folder or absolute)
 RunExe=App\Software.exe
+; Optional: working directory (default: folder containing start.bat)
+RunDir=App
+; Optional: launch arguments (%RANDOM% is re-expanded on each launch)
+RunArgs=run -t %RANDOM%
 ; Process name for monitoring
 ExeTaskName=Software.exe
 ; Use MkLink Junction (1) or Physical Sync (0)
 MkLinkJ=1
 ; Mode: Passive (1: start /wait) or Active (0: loop monitor)
 StartWait=0
+; Optional: preserve existing host data from SaveList (1) or delete it directly (0, default)
+; Recommended with MkLinkJ=1
+HostBackup=0
 ; Enable debug pause (1: On, 0: Off)
-Debug=0
+DeBug=0
 
 [SaveList]
 ; Folders or files to persist
@@ -112,6 +121,16 @@ md temp_work | del /f /q old_cache.tmp
 rd /s /q temp_work
 ```
 
+### Optional settings in detail
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `RunDir` | `start.bat` folder | Working directory for `RunExe`, relative to `start.bat`. `RunExe` is resolved before switching directories, so relative executable paths still work. Ignored if the folder does not exist. |
+| `RunArgs` | empty | Arguments appended to the launch command. `%RANDOM%` (or other dynamic variables) is expanded each time `start.bat` runs. |
+| `HostBackup` | `0` | Controls host data found at `[SaveList]` paths. `0` deletes it (original behavior). `1` renames it in place to `<path>.usb-hostbak` on the same drive before mounting and renames it back after cleanup — an instant metadata operation with **no file copying** and no extra disk space. Recommended with **MkLinkJ=1**; registry keys in `[RegList]` are always backed up and restored regardless of this setting. |
+
+`RunDir`, `RunArgs`, and `HostBackup` are all optional; leaving them out produces exactly the same behavior as older `start.ini` files.
+
 ## 🛠️ Getting Started
 Place 0start.vbs, start.bat, and your start.ini in the application's root directory.
 
@@ -126,7 +145,7 @@ System Root Protection: Built-in protection prevents writing to or cleaning crit
 
 Atomic Operations: Uses temporary batch execution techniques to avoid file occupancy conflicts during runtime.
 
-Encoding Note: If the INI contains non-ASCII characters (e.g., Chinese paths), ensure the file is saved with UTF-8 with BOM encoding.
+Encoding Note: Save `start.ini` as **UTF-8 with BOM + Windows (CRLF)** and keep the first line as a `;` comment (the BOM is consumed by that comment line; LF-only line endings can cause `for /f` to skip lines in `start.bat`). Save `start.bat` as **UTF-8 without BOM + CRLF** (it switches the console to code page 65001 at startup and restores it on exit; a UTF-8 BOM breaks `cmd.exe` at `@echo off`). Note that `chcp 65001` is buggy on Windows 7; use Windows 10/11 for this UTF-8 build.
 
 ## 🤝 Community Contributions
 To make software portabilization even easier for everyone, I sincerely invite you to share your fine-tuned start.ini configurations!

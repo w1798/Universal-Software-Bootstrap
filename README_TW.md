@@ -32,6 +32,8 @@
 ## 🚀 核心特色
 
 * **雙重儲存模式**：支援「實體檔案同步」與 **MkLinkJ (目錄連接點)** 掛載模式，針對大量資料讀取提供高效能解決方案。
+* **彈性啟動選項**：選填的 `RunArgs`（啟動參數，每次啟動都會重新展開 `%RANDOM%`）與 `RunDir`（工作目錄），讓需要特定參數或特定工作目錄的軟體也能直接由 `start.ini` 啟動，不必額外寫 helper 批次檔。兩項皆為選填，不影響既有設定。
+* **主機資料保留開關**：`HostBackup=1` 會先將 `[SaveList]` 中主機既有的資料**原地更名**為 `<原路徑>.usb-hostbak`（同磁碟更名、不複製檔案、瞬間完成），結束清理後再改回來；`HostBackup=0`（預設）維持原本直接刪除主機資料的行為。
 * **登錄檔可攜化**：自動備份、還原並在關閉時清理 Windows 登錄檔鍵值。
 * **動態指令鏈**：支援在主程式啟動前後執行多組自定義指令（使用 `|` 符號分隔）。
 * **強健的進程監控**：主動監控程式狀態，確保所有背景「殭屍進程」在備份前皆已關閉。
@@ -75,16 +77,22 @@ USB 快速分發
 啟動器的所有行為皆由 start.ini 控制，以下為設定範例：
 ```text
 [Config]
-; 執行檔路徑
+; 執行檔路徑（相對於本資料夾或絕對路徑）
 RunExe=App\Software.exe
+; 選填：工作目錄（預設為 start.bat 所在資料夾）
+RunDir=App
+; 選填：啟動參數（每次啟動都會重新展開 %RANDOM%）
+RunArgs=run -t %RANDOM%
 ; 監控的進程名稱
 ExeTaskName=Software.exe
 ; 使用掛載模式 (1) 或 實體同步 (0)
 MkLinkJ=1
 ; 啟動模式: 被動等待 (1: start /wait) 或 主動監控 (0: loop monitor)
 StartWait=0
+; 選填：保留主機原有 SaveList 資料 (1) 或直接刪除 (0，預設)；建議搭配 MkLinkJ=1
+HostBackup=0
 ; 開啟除錯模式 (1: 開啟, 0: 關閉)
-Debug=0
+DeBug=0
 
 [SaveList]
 ; 需要持久化的資料夾或檔案
@@ -107,6 +115,17 @@ md temp_work | del /f /q old_cache.tmp
 ; 關閉後執行的指令
 rd /s /q temp_work
 ```
+
+### 選填設定說明
+
+| 設定 | 預設值 | 說明 |
+| --- | --- | --- |
+| `RunDir` | `start.bat` 所在資料夾 | `RunExe` 的工作目錄，可填相對於 `start.bat` 的路徑。`RunExe` 會先解析完成再切換目錄，因此相對執行檔路徑仍可用；若目錄不存在則略過。 |
+| `RunArgs` | 空白 | 附加在啟動指令後的參數。每次執行 `start.bat` 都會重新展開 `%RANDOM%` 等動態變數。 |
+| `HostBackup` | `0` | 控制 `[SaveList]` 路徑上「主機原有資料」的處理方式：`0` 直接刪除（原行為）；`1` 先原地更名為`<原路徑>.usb-hostbak`（同磁碟更名，完全不複製檔案、不額外佔用空間），結束清理後再改回來。建議搭配 **MkLinkJ=1**；`[RegList]` 的登錄檔則不受此設定影響，一律備份並還原。 |
+
+以上三項皆為選填，不填寫時的行為與舊版 `start.ini` 完全相同。
+
 ## 🛠️ 開始使用
 將 0start.vbs、start.bat 與 start.ini 放置於軟體根目錄。
 
@@ -121,7 +140,7 @@ rd /s /q temp_work
 
 原子化操作：使用臨時批次檔執行技術，避免執行期間發生檔案佔用衝突。
 
-編碼提醒：若 INI 內含有中文路徑，請務必將檔案儲存為 UTF-8 with BOM 編碼。
+編碼提醒：`start.ini` 請存為 **UTF-8 with BOM + Windows (CRLF)**，並保留第一行 `;` 註解（BOM 會被該行註解吸收；若存成 LF-only，`start.bat` 的 `for /f` 可能漏讀部分設定行）。`start.bat` 請存為 **UTF-8 無 BOM + CRLF**（開頭會自動 `chcp 65001` 切換主控台編碼，結束時還原；UTF-8 BOM 會在 `@echo off` 前多出亂碼字元而無法執行）。注意 Windows 7 的 `chcp 65001` 有已知問題，UTF-8 版建議在 Windows 10/11 使用。
 
 ## 🤝 徵求設定檔分享 (Community Contributions)
 為了讓更多人能立即享受軟體綠色化的便利，誠摯邀請您分享已調校完成的 start.ini！
