@@ -35,8 +35,12 @@ rem --- 初步解析 INI (只為了抓 Lang 設定) ---
 if exist "!IniFile!" (
     for /f "usebackq delims=" %%l in ("!IniFile!") do (
         for /f "tokens=1* delims==" %%a in ("%%l") do (
-            if /i "%%a"=="Lang" set "Lang=%%b"
-            if /i "%%a"=="StartLog" set "StartLogPre=%%b"
+            set "preK=%%a" & set "preV=%%b"
+            set "preK=!preK: =!"
+            for /f "tokens=* delims= " %%y in ("!preV!") do set "preV=%%y"
+            call :rtrim preV
+            if /i "!preK!"=="Lang" set "Lang=!preV!"
+            if /i "!preK!"=="StartLog" set "StartLogPre=!preV!"
         )
     )
 )
@@ -89,13 +93,13 @@ for /f "usebackq delims=" %%l in ("%IniFile%") do (
         ) else (
             set "val=%%l"
             call set "val=!line!"
-            if /i "!section!"=="SaveList"      set "SaveList=!SaveList! "!val!""
-            if /i "!section!"=="RegList"       set "RegKeyList=!RegKeyList! "!val!""
-            if /i "!section!"=="DelList"       set "DelList=!DelList! "!val!""
-            if /i "!section!"=="KillList"      set "KillList=!KillList! "!val!""
+            if not "!val!"=="" if /i "!section!"=="SaveList"      set "SaveList=!SaveList! "!val!""
+            if not "!val!"=="" if /i "!section!"=="RegList"       set "RegKeyList=!RegKeyList! "!val!""
+            if not "!val!"=="" if /i "!section!"=="DelList"       set "DelList=!DelList! "!val!""
+            if not "!val!"=="" if /i "!section!"=="KillList"      set "KillList=!KillList! "!val!""
             if /i "!section!"=="BeforeCMDList" set "BeforeCMDList=!BeforeCMDList!^|!line!"
             if /i "!section!"=="AfterCMDList"  set "AfterCMDList=!AfterCMDList!^|!line!"
-            if /i "!section!"=="AllowList"     set "AllowList=!AllowList! "!val!""
+            if not "!val!"=="" if /i "!section!"=="AllowList"     set "AllowList=!AllowList! "!val!""
         )
     )
 )
@@ -255,7 +259,7 @@ if defined RegKeyList (
             if !errorlevel!==0 (
                 call :log "    => [!msg_success!]: !msg_reg_imported!。"
             ) else (
-                call :log "    [!] [!msg_title_warn!]: !msg_err_code! !errorlevel!。"
+                call :log "    [!msg_title_warn!] !msg_err_code! !errorlevel!。"
             )
         ) else (
             call :log "  - [!msg_skip_item!]: %%~r (!msg_no_bak!)。"
@@ -353,7 +357,7 @@ if defined RegKeyList (
         call :log "  - [!msg_bak_path!]: %%~r"
         call :reg_engine "%%~r" "backup"
         if errorlevel 1 (
-            call :log "    [!] !msg_export_fail_keep! %%~r"
+            call :log "    !msg_export_fail_keep! %%~r"
         ) else (
         reg delete "%%~r" /f >nul 2>&1
         if !errorlevel!==0 (
@@ -361,7 +365,7 @@ if defined RegKeyList (
         ) else (
             reg query "%%~r" >nul 2>&1
             if !errorlevel!==0 (
-                call :log "    [!] [!msg_fail!]: !msg_err_reg_perm!。"
+                call :log "    [!msg_fail!]: !msg_err_reg_perm!。"
             ) else (
                 call :log "    => [!msg_skip!]: !msg_no_reg_path!。"
             )
@@ -561,6 +565,7 @@ rem 還原：先把主機既有項目改名暫存，掛載/複製成功才刪暫存，失敗改回來
     set "tmpPath=!srcPath!.usb-tmp"
     if exist "!tmpPath!" (
         call :log "  - !msg_tmp_exists! !tmpPath!"
+        if not exist "!srcPath!" if exist "!srcPath!.usb-hostbak" move "!srcPath!.usb-hostbak" "!srcPath!" >nul 2>&1
         goto :eof
     )
     if exist "!srcPath!" (
@@ -658,6 +663,7 @@ rem 還原：有備份才做乾淨替換（主機舊項目先改名暫存，複製成功才刪）
     set "tmpPath=!srcPath!.usb-tmp"
     if exist "!tmpPath!" (
         call :log "  - !msg_tmp_exists! !tmpPath!"
+        if not exist "!srcPath!" if exist "!srcPath!.usb-hostbak" move "!srcPath!.usb-hostbak" "!srcPath!" >nul 2>&1
         goto :eof
     )
     if exist "!srcPath!" (
