@@ -335,6 +335,55 @@ Assert 'J1 部署產生 start.ini/start.bat/0start.vbs' (
 cmd /c "chcp 950 >nul & `"$tool`" `"$deployDst`" < nul" | Out-Null
 Assert 'J2 再次部署前備份 .bak' (Test-Path (Join-Path $deployDst 'TestProg\start.ini.bak'))
 
+# ---------- 測試 K：巢狀 SaveList 略過子項 ----------
+Write-Host "`n--- 測試 K：巢狀 SaveList ---"
+$seed = Reset-FakeData '%AppData%\USBTestApp'
+$iniK = (Get-Content (Join-Path $Kit 'start.ini') -Raw)
+Write-Ini 1 1 '%AppData%\USBTestApp'
+$iniText = [System.IO.File]::ReadAllText((Join-Path $Kit 'start.ini'))
+$iniText = $iniText -replace [regex]::Escape('%AppData%\USBTestApp'), "%AppData%\USBTestApp`r`n%AppData%\USBTestApp\sub"
+[System.IO.File]::WriteAllText((Join-Path $Kit 'start.ini'), $iniText, (New-Object System.Text.UTF8Encoding($true)))
+$proc = Start-Launcher
+$kOk = Wait-For '巢狀清單仍正常掛載' { Test-Path (Join-Path $HostDir 'portable.txt') } 30
+Assert 'K1 巢狀子項略過、父項正常掛載' $kOk
+Stop-Notepad
+Wait-Launcher $proc 60 | Out-Null
+Save-Log 'K'
+
+# ---------- 測試 L：上層 junction 穿透阻擋 ----------
+Write-Host "`n--- 測試 L：junction 穿透阻擋 ---"
+$seed = Reset-FakeData '%AppData%\USBTestApp'
+$outside = Join-Path $env:TEMP 'USB-Outside'
+if (Test-Path $outside) { Remove-Item $outside -Recurse -Force -ErrorAction SilentlyContinue }
+New-Item -ItemType Directory -Force -Path (Join-Path $outside 'data') | Out-Null
+Set-Content -Path (Join-Path $outside 'data\outside.txt') -Value 'outside-data'
+$linkPath = Join-Path $env:AppData 'USBLinkTest'
+if (Test-Path $linkPath) { cmd /c rd "$linkPath" 2>$null | Out-Null }
+cmd /c mklink /j "$linkPath" "$outside" | Out-Null
+Write-Ini 1 1 '%AppData%\USBLinkTest\data'
+$proc = Start-Launcher
+Wait-For '假程式開啟' { [bool](Get-Process -Name 'USBFakeApp' -ErrorAction SilentlyContinue) } 30 | Out-Null
+Start-Sleep -Seconds 3
+Assert 'L1 junction 內資料未被動' (Test-Path (Join-Path $outside 'data\outside.txt'))
+Stop-Notepad
+Wait-Launcher $proc 60 | Out-Null
+Assert 'L2 結束後 junction 內資料仍在' (Test-Path (Join-Path $outside 'data\outside.txt'))
+cmd /c rd "$linkPath" 2>$null | Out-Null
+Save-Log 'L'
+
+# ---------- 測試 M：當機殘留 hostbak 復原 ----------
+Write-Host "`n--- 測試 M：當機殘留復原 ---"
+$seed = Reset-FakeData '%AppData%\USBTestApp'
+Write-Ini 1 1 '%AppData%\USBTestApp'
+Move-Item $HostDir $HostBak -Force
+$proc = Start-Launcher
+$mOk = Wait-For '殘留 hostbak 處理後正常掛載' { Test-Path (Join-Path $HostDir 'portable.txt') } 30
+Assert 'M1 殘留 hostbak 復原後正常掛載' $mOk
+Stop-Notepad
+Wait-Launcher $proc 60 | Out-Null
+Assert 'M2 結束後主機資料還原' (Test-Path (Join-Path $HostDir 'host.txt'))
+Save-Log 'M'
+
 # ---------- 結果 ----------
 Write-Host "`n=== 結果：PASS $script:Pass / FAIL $script:Fail ==="
 if ($script:Fail -gt 0) {
