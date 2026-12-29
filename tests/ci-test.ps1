@@ -326,6 +326,8 @@ Copy-Item (Join-Path $RepoRoot 'start.bat') $deploySrc -Force
 Copy-Item (Join-Path $RepoRoot '0start.vbs') $deploySrc -Force
 Copy-Item (Join-Path $RepoRoot 'USB Deployment Tool.bat') $deploySrc -Force
 Set-Content -Path (Join-Path $deploySrc 'config\TestProg.ini') -Value '; test config'
+Set-Content -Path (Join-Path $deploySrc 'config\NoSuchApp.ini') -Value '; no folder'
+New-Item -ItemType Directory -Force -Path (Join-Path $deployDst 'TestProg') | Out-Null
 $tool = Join-Path $deploySrc 'USB Deployment Tool.bat'
 cmd /c "chcp 950 >nul & `"$tool`" `"$deployDst`" < nul" | Out-Null
 Assert 'J1 部署產生 start.ini/start.bat/0start.vbs' (
@@ -333,6 +335,7 @@ Assert 'J1 部署產生 start.ini/start.bat/0start.vbs' (
     (Test-Path (Join-Path $deployDst 'TestProg\start.bat')) -and
     (Test-Path (Join-Path $deployDst 'TestProg\0start.vbs')))
 cmd /c "chcp 950 >nul & `"$tool`" `"$deployDst`" < nul" | Out-Null
+Assert 'J3 不存在的目錄不自動建立' (-not (Test-Path (Join-Path $deployDst 'NoSuchApp')))
 Assert 'J2 再次部署前備份 .bak' (Test-Path (Join-Path $deployDst 'TestProg\start.ini.bak'))
 
 # ---------- 測試 K：巢狀 SaveList 略過子項 ----------
