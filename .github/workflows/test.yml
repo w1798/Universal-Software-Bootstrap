@@ -4,11 +4,15 @@ on:
   push:
     paths:
       - 'start.bat'
+      - 'USB Deployment Tool.bat'
+      - 'SyncBackFree4USB.bat'
       - 'tests/**'
       - '.github/workflows/test.yml'
   pull_request:
     paths:
       - 'start.bat'
+      - 'USB Deployment Tool.bat'
+      - 'SyncBackFree4USB.bat'
       - 'tests/**'
       - '.github/workflows/test.yml'
   workflow_dispatch:
