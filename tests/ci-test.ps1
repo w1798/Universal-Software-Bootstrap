@@ -1,7 +1,7 @@
 ﻿# Universal-Software-Bootstrap CI 自動測試（GitHub Actions windows runner 用）
 # 無人值守：假程式 = ping.exe 複製改名的 USBFakeApp.exe，不開 GUI。
 # 只碰假資料 USBTestApp（%AppData% 與 HKCU\Software）。
-# 結束碼：全過 0，有 FAIL 1。（2026-12-29 重跑）
+# 結束碼：全過 0，有 FAIL 1。
 
 $ErrorActionPreference = 'Continue'
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
