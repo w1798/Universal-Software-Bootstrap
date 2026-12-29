@@ -109,7 +109,9 @@ function Reset-FakeData($SavePath) {
 }
 
 function Start-Launcher {
-    $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c start.bat' -WorkingDirectory $Kit -PassThru
+    # runner 預設 codepage 437 會把 CP950 中文字節拆開誤判（含 | 等符號），
+    # 先切 950 模擬繁中 Windows 再跑 start.bat
+    $p = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c chcp 950 >nul & start.bat' -WorkingDirectory $Kit -PassThru
     return $p
 }
 
@@ -123,7 +125,7 @@ function Wait-Launcher($Proc, $TimeoutSec) {
 }
 
 function Stop-Notepad {
-    cmd /c taskkill /f /t /im USBFakeApp.exe >nul 2>&1 | Out-Null
+    taskkill /f /t /im USBFakeApp.exe 2>$null | Out-Null
     Get-Process -Name 'USBFakeApp' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 500
 }
@@ -319,4 +321,11 @@ if ($script:Fail -gt 0) {
     Write-Host '全部通過。' -ForegroundColor Green
 }
 Stop-Notepad
-if ($script:Fail -gt 0) { exit 1 } else { exit 0 }
+if ($script:Fail -gt 0) {
+    Write-Host "`n=== 失敗診斷：各項 start_log ==="
+    Get-ChildItem $Results -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+        Write-Host "`n----- $($_.Name) -----"
+        Get-Content $_.FullName -ErrorAction SilentlyContinue | Select-Object -Last 40
+    }
+    exit 1
+} else { exit 0 }
