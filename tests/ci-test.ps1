@@ -314,6 +314,27 @@ Assert 'I2 鎖定資料夾未被誤刪' (Test-Path (Join-Path $Kit '.usb-lock'))
 Remove-Item (Join-Path $Kit '.usb-lock') -Recurse -Force -ErrorAction SilentlyContinue
 Save-Log 'I'
 
+# ---------- 測試 J：部署工具 ----------
+Write-Host "`n--- 測試 J：部署工具 ---"
+$deploySrc = Join-Path $env:TEMP 'USB-Deploy-Src'
+$deployDst = Join-Path $env:TEMP 'USB-Deploy-Dst'
+foreach ($d in @($deploySrc, $deployDst)) {
+    if (Test-Path $d) { Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue }
+}
+New-Item -ItemType Directory -Force -Path (Join-Path $deploySrc 'config') | Out-Null
+Copy-Item (Join-Path $RepoRoot 'start.bat') $deploySrc -Force
+Copy-Item (Join-Path $RepoRoot '0start.vbs') $deploySrc -Force
+Copy-Item (Join-Path $RepoRoot 'USB Deployment Tool.bat') $deploySrc -Force
+Set-Content -Path (Join-Path $deploySrc 'config\TestProg.ini') -Value '; test config'
+$tool = Join-Path $deploySrc 'USB Deployment Tool.bat'
+cmd /c "chcp 950 >nul & `"$tool`" `"$deployDst`" < nul" | Out-Null
+Assert 'J1 部署產生 start.ini/start.bat/0start.vbs' (
+    (Test-Path (Join-Path $deployDst 'TestProg\start.ini')) -and
+    (Test-Path (Join-Path $deployDst 'TestProg\start.bat')) -and
+    (Test-Path (Join-Path $deployDst 'TestProg\0start.vbs')))
+cmd /c "chcp 950 >nul & `"$tool`" `"$deployDst`" < nul" | Out-Null
+Assert 'J2 再次部署前備份 .bak' (Test-Path (Join-Path $deployDst 'TestProg\start.ini.bak'))
+
 # ---------- 結果 ----------
 Write-Host "`n=== 結果：PASS $script:Pass / FAIL $script:Fail ==="
 if ($script:Fail -gt 0) {
