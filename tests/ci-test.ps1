@@ -165,6 +165,7 @@ Assert 'A4 .usb-hostbak 已消失' (-not (Test-Path $HostBak))
 Assert 'A5 MyData 有 portable.txt 與 new.txt' ((Test-Path (Join-Path $seed 'portable.txt')) -and (Test-Path (Join-Path $seed 'new.txt')))
 Assert 'A6 登錄檔鍵已刪除' (-not (Test-Path $RegKey))
 $regFile = Get-ChildItem (Join-Path $Kit 'MyData') -Filter '*.reg' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($regFile) { Write-Host "  .reg 備份檔：$($regFile.FullName)" }
 if (-not $regFile) { Write-Host '  MyData 內容：'; Get-ChildItem (Join-Path $Kit 'MyData') -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "    $($_.FullName)" } }
 Assert 'A7 MyData 有 .reg 備份' ([bool]$regFile)
 Save-Log 'A'
