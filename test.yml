@@ -1,0 +1,36 @@
+name: USB Tests
+
+on:
+  push:
+    paths:
+      - 'start.bat'
+      - 'tests/**'
+      - '.github/workflows/test.yml'
+  pull_request:
+    paths:
+      - 'start.bat'
+      - 'tests/**'
+      - '.github/workflows/test.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run USB automated tests (A-I)
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests\ci-test.ps1
+          exit $LASTEXITCODE
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: usb-test-results
+          path: test-results
+          if-no-files-found: ignore
