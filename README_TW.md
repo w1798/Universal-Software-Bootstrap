@@ -166,6 +166,14 @@ rd /s /q temp_work
 分享好處：我會將經過驗證的設定檔收錄至 config/ 目錄中。未來其他使用者只需透過「USB Deployment Tool.bat」，即可一鍵完成該軟體的可攜化配置，無需重新分析路徑。
 
 
+## 版本紀錄
+
+### 1.0.3
+- 安全強化：SaveList 白名單、junction 穿透阻擋、巢狀清單略過、單一實例鎖、當機殘留復原、複製失敗保留來源。
+- 部署工具：只部署已存在的程式目錄、覆寫前備份 .bak、成功/失敗/略過彙總。
+- 0start.vbs 從捷徑啟動也能找到 start.bat。
+- GitHub Actions 自動化測試 A-M。
+
 ## 📜 授權條款
 本專案採用 GPLv3 License 授權 - 詳情請參閱 LICENSE 檔案。
 

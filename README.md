@@ -164,6 +164,14 @@ SaveList paths are restricted to a whitelist (user profile, AppData, LocalAppDat
 - For fork-style apps, set `ExeTaskName` to the long-lived process.
 - Before/After commands are separated by `|` and cannot contain pipes; they run in a subshell.
 
+## Changelog
+
+### 1.0.3
+- Safety: SaveList whitelist, junction traversal block, nested list skip, single-instance lock, crash leftover recovery, failed copies keep source.
+- Deployment tool: only deploys to existing folders, .bak backup before overwrite, success/fail/skip summary.
+- 0start.vbs finds start.bat when launched from a shortcut.
+- GitHub Actions automated tests A-M.
+
 ## 📜 License
 This project is licensed under the GPLv3 License - see the LICENSE file for details.
 
