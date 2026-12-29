@@ -164,7 +164,7 @@ Assert 'A3 主機資料還原（host.txt 回來）' (Test-Path (Join-Path $HostD
 Assert 'A4 .usb-hostbak 已消失' (-not (Test-Path $HostBak))
 Assert 'A5 MyData 有 portable.txt 與 new.txt' ((Test-Path (Join-Path $seed 'portable.txt')) -and (Test-Path (Join-Path $seed 'new.txt')))
 Assert 'A6 登錄檔鍵已刪除' (-not (Test-Path $RegKey))
-Assert 'A7 MyData 有 .reg 備份' (Test-Path (Join-Path $Kit 'MyData\HKEY_CURRENT_USER_Software_USBTestApp.reg'))
+Assert 'A7 MyData 有 .reg 備份' (Test-Path (Join-Path $Kit 'MyData\HKEY_CURRENT_USER__Software_USBTestApp.reg'))
 Save-Log 'A'
 
 # ---------- 測試 B：登錄檔還原 ----------
