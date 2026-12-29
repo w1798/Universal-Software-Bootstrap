@@ -38,6 +38,8 @@
 * **動態指令鏈**：支援在主程式啟動前後執行多組自定義指令（使用 `|` 符號分隔）。
 * **強健的進程監控**：主動監控程式狀態，確保所有背景「殭屍進程」在備份前皆已關閉。
 * **安全清理機制**：內建 5 次強制刪除重試邏輯，解決檔案被鎖定導致的清理失敗，保護隱私。
+* **安全防護**：SaveList 路徑白名單（使用者目錄、AppData、ProgramData、Public 與自訂 `[AllowList]`）、上層 junction 穿透阻擋、巢狀清單子項自動略過、單一實例鎖（`.usb-lock`）、當機殘留（`.usb-hostbak`）啟動時自動復原、複製失敗保留來源不刪除。
+* **自動化測試**：GitHub Actions 在 Windows 上跑 A-M 測試（掛載、登錄檔、同步、括號路徑、部署工具、junction 阻擋、當機復原等），每次改版自動驗證。
 * **透明化日誌**：詳細記錄執行過程 (`start_log.txt`)，包含系統錯誤訊息，方便排查問題。
 
 ## 📂 專案結構
@@ -51,8 +53,8 @@
 ├── config/                       # [佈署用] 存放各軟體的專屬設定檔 (*.ini)
 ├── SyncBackFree4USB.bat          # SyncBackFree 隨身碟專用，放在根目錄
 └── MyData/                       # 可攜式資料儲存區 (自動產生)
-    ├── C/                        # 模擬 C 槽的檔案路徑
-    └── Registry.reg              # 登錄檔備份
+    ├── C/                        # 依主機路徑映射的檔案備份
+    └── *.reg                     # 各登錄檔鍵的備份（一鍵一檔）
 ```
 
 ps. SyncBackFree4USB.bat
@@ -122,6 +124,13 @@ rd /s /q temp_work
 | --- | --- | --- |
 | `RunDir` | `start.bat` 所在資料夾 | `RunExe` 的工作目錄，可填相對於 `start.bat` 的路徑。`RunExe` 會先解析完成再切換目錄，因此相對執行檔路徑仍可用；若目錄不存在則略過。 |
 | `RunArgs` | 空白 | 附加在啟動指令後的參數。每次執行 `start.bat` 都會重新展開 `%RANDOM%` 等動態變數。 |
+| `Lang` | `EN` | 介面語言：`TW` 繁體中文、`EN` English。 |
+| `StartDelay` | `5` | 監控模式等待程式出現的秒數上限。 |
+| `MonitorInterval` | `3` | 監控檢查間隔秒數。 |
+| `ErrorTimeout` | `5` | 錯誤訊息顯示秒數。 |
+| `StartLog` | `start_log.txt` | 日誌檔名。 |
+| `BakDataFolder` | `MyData` | 可攜資料儲存資料夾名。 |
+| `[AllowList]` 區段 | 無 | 自訂白名單根目錄，一行一個路徑。 |
 | `HostBackup` | `0` | 控制 `[SaveList]` 路徑上「主機原有資料」的處理方式：`0` 直接刪除（原行為）；`1` 先原地更名為`<原路徑>.usb-hostbak`（同磁碟更名，完全不複製檔案、不額外佔用空間），結束清理後再改回來。建議搭配 **MkLinkJ=1**；`[RegList]` 的登錄檔則不受此設定影響，一律備份並還原。 |
 
 以上三項皆為選填，不填寫時的行為與舊版 `start.ini` 完全相同。
@@ -136,11 +145,18 @@ rd /s /q temp_work
 若遇到問題，請查看 start_log.txt 取得詳細錯誤資訊。
 
 ## 🛡️ 安全性建議
-系統根目錄保護：內建防誤刪機制，禁止對 Windows、Program Files、Users 等核心目錄進行寫入或清理動作。
+路徑白名單：SaveList 只能位於使用者目錄、AppData、LocalAppData、ProgramData、Public 或 `[AllowList]` 自訂根目錄之下，且上層目錄是 junction 連結時會阻擋，避免穿透刪除白名單外的資料。部署工具覆寫既有檔案前會先備份 `.bak`。
 
 原子化操作：使用臨時批次檔執行技術，避免執行期間發生檔案佔用衝突。
 
 編碼提醒：`start.ini` 請存為 **UTF-8 with BOM + Windows (CRLF)**，並保留第一行 `;` 註解（BOM 會被該行註解吸收；若存成 LF-only，`start.bat` 的 `for /f` 可能漏讀部分設定行）。`.bat` 請存為 **ANSI（繁中 Windows 即 CP950）+ CRLF、無 BOM**，與傳統 CMD 預設編碼一致最穩定；若存成 UTF-8 需搭配 `chcp 65001`，主控台字型不支援時中文訊息會顯示錯誤，UTF-8 BOM 更會在 `@echo off` 前多出亂碼字元而無法執行。
+
+## ⚠️ 已知限制
+- `start.ini` 的路徑請用環境變數寫法（如 `%AppData%\Software`）；直接寫中文字面路徑可能因編碼出問題。
+- 路徑超過 240 字元會警告，超長路徑（260+）批次檔無法完整處理。
+- KillList 以程序名稱結束，同名的其他程式也會被關閉。
+- 啟動後由子程序接手的程式（fork 型），請把 `ExeTaskName` 設為長期存活的那個程序名稱。
+- Before/After 指令以 `|` 分隔，指令本身不能含管線；指令在子程序執行，不影響啟動器。
 
 ## 🤝 徵求設定檔分享 (Community Contributions)
 為了讓更多人能立即享受軟體綠色化的便利，誠摯邀請您分享已調校完成的 start.ini！

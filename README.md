@@ -54,7 +54,7 @@ One-Click Launch: Use the USB launcher to automate the restoration of settings, 
 ├── SyncBackFree4USB.bat       # Entry loader for USB root (Example for SyncBackFree)
 └── MyData/                    # Portable Data Storage (Auto-generated)
     ├── C/                     # Simulated C: Drive file paths
-    └── Registry.reg           # Registry backup file
+    └── *.reg                     # One .reg backup per registry key
 
 
 
@@ -153,6 +153,16 @@ To make software portabilization even easier for everyone, I sincerely invite yo
 How to Contribute: You can post your configuration in the Discussions area.
 
 Why Share?: Verified configurations will be added to the config/ directory. Future users can then use the "USB Deployment Tool" to set up their portable apps instantly without having to re-analyze file paths or registry keys.
+
+## 🛡️ Safety & Testing
+SaveList paths are restricted to a whitelist (user profile, AppData, LocalAppData, ProgramData, Public, plus custom `[AllowList]` roots); paths passing through a junction are blocked; nested SaveList entries are skipped; a single-instance lock (`.usb-lock`) prevents concurrent runs; leftover `.usb-hostbak` from a crash is restored on startup; failed copies never delete the source. The deployment tool backs up existing files to `.bak` before overwriting. GitHub Actions runs automated tests A-M on Windows for every change.
+
+## ⚠️ Known Limitations
+- Use environment-variable paths in `start.ini` (e.g. `%AppData%\Software`); literal non-ASCII paths may hit encoding issues.
+- Paths over 240 characters warn; 260+ cannot be fully handled by batch.
+- KillList kills by image name, including same-named unrelated processes.
+- For fork-style apps, set `ExeTaskName` to the long-lived process.
+- Before/After commands are separated by `|` and cannot contain pipes; they run in a subshell.
 
 ## 📜 License
 This project is licensed under the GPLv3 License - see the LICENSE file for details.
