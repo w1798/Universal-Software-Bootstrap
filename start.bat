@@ -1,10 +1,4 @@
 @echo off
-rem UTF-8 encoding: switch console code page before any non-ASCII text.
-rem Save this file as UTF-8 without BOM + CRLF. (Win7 chcp 65001 is buggy;
-rem use Windows 10/11 for this UTF-8 build.)
-for /f "tokens=2 delims=:" %%c in ('chcp') do set "OrigCP=%%c"
-set "OrigCP=%OrigCP: =%"
-chcp 65001 >nul
 setlocal EnableDelayedExpansion
 
 rem =======================================================================
@@ -15,7 +9,7 @@ rem  Copyright (c) 2026 Charles Nextime
 rem  Licensed under the GNU General Public License v3.0
 rem  Revised 2026-12-28: high-risk fixes (checked copy/export before delete,
 rem  mount-failure protection, RunExe absolute path, list parsing).
-rem  Revised 2026-12-29: medium-risk fixes; file encoding changed to UTF-8.
+rem  Revised 2026-12-29: medium-risk fixes.
 rem =======================================================================
 
 rem 指定設定檔（INI）
@@ -396,14 +390,12 @@ if defined LockHeld rd "%~dp0.usb-lock" 2>nul
 if not defined StartLog if exist "!ActiveLog!" del /f /q "!ActiveLog!"
 
 timeout /t %ErrorTimeout% /nobreak
-if defined OrigCP chcp %OrigCP% >nul
 goto :eof
 
 rem 致命錯誤結束點：釋放鎖後 exit /b（被其他 bat call 時只結束本腳本）
 :fatal_exit
 if defined LockHeld rd "%~dp0.usb-lock" 2>nul
 timeout /t %ErrorTimeout% /nobreak >nul 2>&1
-if defined OrigCP chcp %OrigCP% >nul
 exit /b 1
 
 rem ================================================================
