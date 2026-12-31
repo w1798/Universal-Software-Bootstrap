@@ -26,9 +26,9 @@ set "ConfigPath=config"
 
 echo [%date% %time%] Starting deployment
 echo ----------------------------------------------------
-echo Core Launcher
-echo Target Root
-echo Config Folder
+echo Core Launcher  : %CoreBAT%
+echo Target Root    : %DestRoot%
+echo Config Folder  : %ConfigPath%
 
 :: 1. Check if core components exist
 if not exist "%CoreVBS%" (
@@ -62,7 +62,7 @@ if "!FullList!"=="" (
     echo [] config  .ini
     pause & popd & exit /b 1
 )
-echo Files found
+echo Files found    : !FullList!
 echo ----------------------------------------------------------
 echo Please confirm the data above
 echo.
