@@ -2,9 +2,9 @@
 setlocal EnableDelayedExpansion
 
 rem =======================================================================
-rem  Universal Software Bootstrap (USB) 萬用軟體前導程式
+rem  Universal Software Bootstrap (USB)
 rem  ----------------------------------------------------------------------
-rem  Component: [核心引擎 - Standalone 混合版 (Sync/ML)]
+rem  Component: [
 rem  Copyright (c) 2026 Charles Nextime
 rem  Licensed under the GNU General Public License v3.0
 rem  Revised 2026-12-28: high-risk fixes (checked copy/export before delete,
@@ -12,13 +12,13 @@ rem  mount-failure protection, RunExe absolute path, list parsing).
 rem  Revised 2026-12-29: medium-risk fixes.
 rem =======================================================================
 
-rem 指定設定檔（INI）
+rem (see README)
 set "IniFile=start.ini"
 
-rem 切換工作目錄
+rem (see README)
 pushd "%~dp0"
 
-rem 程式開始，新建記錄檔
+rem (see README)
 set "ActiveLog=%~dp0start_log.txt"
 set "BakDataFolder=MyData"
 set "StartDelay=5"
@@ -28,10 +28,20 @@ set "RunArgs="
 set "RunDir="
 set "HostBackup=0"
 
-rem --- 預設語言初始化 (英文) ---
-call :InitLanguage "EN"
+rem ---
+call rem ---------------------------------------------------------------
+rem  :load_lang <lang.ini>
+rem ---------------------------------------------------------------
+:load_lang
+    for /f "usebackq tokens=1* delims==" %%a in ("%~1") do (
+        set "lk=%%a"
+        if /i "!lk:~0,4!"=="msg_" set "!lk!=%%b"
+    )
+goto :eof
 
-rem --- 初步解析 INI (只為了抓 Lang 設定) ---
+:InitLanguage
+
+rem ---
 if exist "!IniFile!" (
     for /f "usebackq delims=" %%l in ("!IniFile!") do (
         for /f "tokens=1* delims==" %%a in ("%%l") do (
@@ -45,8 +55,9 @@ if exist "!IniFile!" (
     )
 )
 
-rem --- 根據 INI 切換語言 ---
-if /i "!Lang!"=="TW" call :InitLanguage "TW"
+rem ---
+rem Lang=TW
+if /i "!Lang!"=="TW" if exist "%~dp0lang.ini" call :load_lang "%~dp0lang.ini"
 if defined StartLogPre set "ActiveLog=%~dp0!StartLogPre!"
 
 call :log "============================================" "new"
@@ -61,7 +72,7 @@ if not exist "!IniFile!" (
 )
 if defined FatalExit goto :fatal_exit
 
-rem --- 第一階段：解析設定檔 ---
+rem ---
 call :log "!msg_step1!"
 set "section="
 set "SaveList=" & set "RegKeyList=" & set "DelList=" & set "KillList="
@@ -111,7 +122,7 @@ for %%i in (!SaveList!) do (
     if not "!lp:~240!"=="" call :log "  - !msg_long_path! %%~i"
 )
 
-rem --- 設定值驗證（不合法就回預設值） ---
+rem ---
 if "!BakDataFolder!"=="" set "BakDataFolder=MyData"
 if not "!BakDataFolder:\=!"=="!BakDataFolder!" set "BakDataFolder=MyData"
 if not "!BakDataFolder:/=!"=="!BakDataFolder!" set "BakDataFolder=MyData"
@@ -120,11 +131,11 @@ call :check_num StartDelay 5
 call :check_num ErrorTimeout 5
 call :check_num MonitorInterval 3
 
-rem --- 環境與安全檢查 ---
+rem ---
 set "CheckError=0"
 set "errorMsg="
 
-rem RunExe 可為相對路徑（相對於本資料夾）或絕對路徑（X:\... 或 \\UNC）
+rem RunExe
 set "FullExe=%CD%\%RunExe%"
 if "%RunExe:~1,1%"==":" set "FullExe=%RunExe%"
 if "%RunExe:~0,2%"=="\\" set "FullExe=%RunExe%"
@@ -141,7 +152,7 @@ if "%RunExe%"=="" (
 ) else (
     if "%ExeTaskName%"=="" (
         for %%f in ("%RunExe%") do set "ExeTaskName=%%~nxf"
-        call :log "!msg_warn_notaskname! !RunExe!。"
+        call :log "!msg_warn_notaskname! !RunExe!
     )
 )
 
@@ -165,7 +176,7 @@ if "%MkLinkJ%"=="1" (
 title Portable %ExeTaskName% !msg_title_launcher!
 set "BakFolderName=%~dp0%BakDataFolder%"
 
-rem --- 單一實例鎖（mkdir 原子操作） ---
+rem ---
 md "%~dp0.usb-lock" 2>nul
 if errorlevel 1 (
     call :log "!msg_lock_exists!"
@@ -174,7 +185,7 @@ if errorlevel 1 (
 if defined FatalExit goto :fatal_exit
 set "LockHeld=1"
 
-rem --- 當機殘留偵測：hostbak 殘留且原路徑不存在就先搬回；tmp 殘留只警告 ---
+rem ---
 if defined SaveList (
     for %%i in (!SaveList!) do (
         if exist "%%~i.usb-hostbak" if not exist "%%~i" (
@@ -185,7 +196,7 @@ if defined SaveList (
     )
 )
 
-rem --- 啟動前環境檢查 ---
+rem ---
 call :process_manager "%ExeTaskName%" "none"
 
 if "!isFound!"=="1" (
@@ -195,7 +206,7 @@ if "!isFound!"=="1" (
 )
 if defined FatalExit goto :fatal_exit
 
-rem --- 啟動前環境清理 ---
+rem ---
 if defined KillList (
     for %%k in (!KillList!) do (
         set "killed=0"
@@ -219,7 +230,7 @@ if defined KillList (
     )
 )
 
-rem --- 第二階段：啟動自定義指令 ---
+rem ---
 if defined BeforeCMDList (
     call :log "!msg_step3!"
     call :run_cmds "!BeforeCMDList!" "Before Launcher"
@@ -233,7 +244,7 @@ if defined BeforeCMDList (
     call :log "!msg_step3_skip!"
 )
 
-rem --- 第三階段：執行還原/掛載 ---
+rem ---
 call :host_backup_all
 call :log "!msg_step2!"
 
@@ -273,17 +284,17 @@ if defined RegKeyList (
             call :log "  - [!msg_restore_item!]: %%~r"
             call :reg_engine "%%~r" "restore"
             if !errorlevel!==0 (
-                call :log "    => [!msg_success!]: !msg_reg_imported!。"
+                call :log "    => [!msg_success!]: !msg_reg_imported!
             ) else (
-                call :log "    [!msg_title_warn!] !msg_err_code! !errorlevel!。"
+                call :log "    [!msg_title_warn!] !msg_err_code! !errorlevel!
             )
         ) else (
-            call :log "  - [!msg_skip_item!]: %%~r (!msg_no_bak!)。"
+            call :log "  - [!msg_skip_item!]: %%~r (!msg_no_bak!)
         )
     )
 )
 
-rem --- 第四階段：啟動與監控 ---
+rem ---
 call :log "!msg_step4! %ExeTaskName%"
 
 set "PushedDir="
@@ -305,7 +316,7 @@ if defined PushedDir popd
 call :log "!msg_info_closed!"
 timeout /t %MonitorInterval% /nobreak >nul
 
-rem --- 第五階段：結束同步與清理 ---
+rem ---
 call :log "!msg_step5!"
 
 if defined KillList (
@@ -318,7 +329,7 @@ if defined KillList (
                 call :process_manager "%%~k" "kill"
                 tasklist /fi "IMAGENAME eq %%~k" /fo csv /nh | findstr /i /b /c:"\"%%~k\"" >nul
                 if errorlevel 1 (
-                    if %%i GTR 1 call :log "    => [!msg_success!]: %%~k !msg_info_ended! (%%i)。"
+                    if %%i GTR 1 call :log "    => [!msg_success!]: %%~k !msg_info_ended! (%%i)
                     set "postKilled=1"
                 ) else (
                     call :log "    [!] %%~k !msg_info_still_run! %%i..."
@@ -377,13 +388,13 @@ if defined RegKeyList (
         ) else (
         reg delete "%%~r" /f >nul 2>&1
         if !errorlevel!==0 (
-            call :log "    => [!msg_success!]: !msg_reg_cleaned!。"
+            call :log "    => [!msg_success!]: !msg_reg_cleaned!
         ) else (
             reg query "%%~r" >nul 2>&1
             if !errorlevel!==0 (
-                call :log "    [!msg_fail!]: !msg_err_reg_perm!。"
+                call :log "    [!msg_fail!]: !msg_err_reg_perm!
             ) else (
-                call :log "    => [!msg_skip!]: !msg_no_reg_path!。"
+                call :log "    => [!msg_skip!]: !msg_no_reg_path!
             )
         )
         )
@@ -418,90 +429,17 @@ if not defined StartLog if exist "!ActiveLog!" del /f /q "!ActiveLog!"
 timeout /t %ErrorTimeout% /nobreak
 goto :eof
 
-rem 致命錯誤結束點：釋放鎖後 exit /b（被其他 bat call 時只結束本腳本）
+rem (see README)
 :fatal_exit
 if defined LockHeld rd "%~dp0.usb-lock" 2>nul
 timeout /t %ErrorTimeout% /nobreak >nul 2>&1
 exit /b 1
 
 rem ================================================================
-rem  功能子程序 (Subroutines)
+rem (see README)
 rem ================================================================
 
 :InitLanguage
-    if /i "%~1"=="TW" (
-        set "msg_log_header=啟動紀錄"
-        set "msg_log_path=執行目錄"
-        set "msg_title_err=啟動器錯誤"
-        set "msg_title_warn=啟動器警告"
-        set "msg_title_launcher=啟動器"
-        set "msg_err_noini=錯誤：找不到設定檔 !IniFile!"
-        set "msg_err_norunexe=[錯誤] INI 內的 RunExe 參數未設定。"
-        set "msg_err_missingexe=[錯誤] 找不到執行檔:"
-        set "msg_err_checkini=請檢查 「!IniFile!」 設定內容。"
-        set "msg_warn_notaskname=[警告] 未設定 ExeTaskName，預設採用"
-        set "msg_info_quiet=[資訊] 已啟動安靜模式，Debug 已強制停用。"
-        set "msg_info_mklink=[資訊] 已啟動掛載模式 (MkLinkJ)，UseOld 已強制停用。"
-        set "msg_err_running=[錯誤] 主程式已在執行中:"
-        set "msg_step1=[1/5] 正在準備環境與個人設定..."
-        set "msg_step2=[3/5] 正在還原個人設定與掛載環境..."
-        set "msg_step3=[2/5] 執行啟動前自定義指令..."
-        set "msg_step3_skip=[2/5] 無自定義指令，跳過。"
-        set "msg_err_cmd_abort=[中斷] 指令失敗，已中止執行。"
-        set "msg_step4=[4/5] 正在啟動程序:"
-        set "msg_step5=[5/5] 執行同步回寫與痕跡清理..."
-        set "msg_wait=等待"
-        set "msg_trying_kill=正在嘗試結束"
-        set "msg_err_kill_failed=[嚴重錯誤] 無法結束進程:"
-        set "msg_err_kill_final=[嚴重警告] 無法完全結束進程:"
-        set "msg_reg_restore=[註冊表] 正在還原註冊表設定..."
-        set "msg_restore_item=還原項目"
-        set "msg_skip_item=跳過項目"
-        set "msg_no_bak=無歷史備份檔"
-        set "msg_success=成功"
-        set "msg_fail=失敗"
-        set "msg_skip=跳過"
-        set "msg_ext=擴充"
-        set "msg_reg_imported=設定已匯入"
-        set "msg_err_code=匯入過程回傳錯誤碼"
-        set "msg_mode_wait=[監控模式] 使用 start /wait (被動等待)..."
-        set "msg_mode_loop=[監控模式] 使用 tasklist 循環 (主動監控)..."
-        set "msg_info_waiting=[資訊] 監控中，等待程式結束..."
-        set "msg_info_closed=[結束] 偵測到程式已關閉。"
-        set "msg_info_killing=[資訊] 正在清理殘留背景進程..."
-        set "msg_check_proc=檢查進程"
-        set "msg_info_ended=已結束"
-        set "msg_info_still_run=仍在運行，準備重殺"
-        set "msg_info_useold=[保險] 正在將舊備份移至"
-        set "msg_reg_cleanup=[註冊表] 正在處理註冊表設定備份與清理..."
-        set "msg_bak_path=備份路徑"
-        set "msg_reg_cleaned=主機註冊表項已清理"
-        set "msg_err_reg_perm=無法刪除註冊表項，請檢查權限"
-        set "msg_no_reg_path=主機無對應路徑，無需清理"
-        set "msg_info_cleaning=[資訊] 正在清理電腦上的痕跡..."
-        set "msg_step5_aftercmd=執行結束後自定義指令"
-        set "msg_unsafe_path=路徑不在白名單內，已略過"
-        set "msg_finished=[完成] 所有作業已結束。"
-        set "msg_debug_wait=[DEBUG WAIT] 檢查上列訊息，按任意鍵繼續..."
-        set "msg_mount_ok=掛載成功"
-        set "msg_mount_fail=掛載失敗"
-        set "msg_dir_restore=目錄還原"
-        set "msg_file_restore=檔案還原"
-        set "msg_unmount_ok=卸載完成"
-        set "msg_dir_clean=清理目錄"
-        set "msg_file_bak=檔案備份"
-        set "msg_copy_fail_keep=[警告] 複製失敗，保留來源不刪除:"
-        set "msg_export_fail_keep=[警告] 登錄檔匯出失敗，保留主機鍵值不刪除:"
-        set "msg_restore_fail_back=[警告] 還原失敗，已把主機原資料移回:"
-        set "msg_tmp_exists=[警告] 暫存項目已存在，略過此項:"
-        set "msg_nested_skip=[警告] SaveList 巢狀項目已略過（父目錄已涵蓋）:"
-        set "msg_junction_ancestor=[警告] 路徑上層是 junction 連結，基於安全已略過:"
-        set "msg_long_path=[警告] 路徑超過 240 字元，可能失敗:"
-        set "msg_residue=[警告] 偵測到上次異常結束殘留:"
-        set "msg_first_run_host=[注意] 無備份資料，將使用主機現有資料並於結束時移入備份區:"
-        set "msg_hostbak_stranded=[警告] 主機備份未還原（原位置仍被占用），請手動處理:"
-        set "msg_lock_exists=[錯誤] 另一個啟動器正在執行（或上次異常結束殘留鎖定），請確認後刪除 .usb-lock 資料夾再試。"
-    ) else (
         set "msg_log_header=Launch Log"
         set "msg_log_path=Directory"
         set "msg_title_err=Launcher Error"
@@ -573,7 +511,6 @@ rem ================================================================
         set "msg_junction_ancestor=[Warning] Ancestor is a junction, skipped for safety:"
         set "msg_long_path=[Warning] Path longer than 240 chars, may fail:"
         set "msg_residue=[Warning] Leftover from previous abnormal exit:"
-    )
 goto :eof
 
 :link_engine
@@ -584,7 +521,7 @@ goto :eof
     if /i "!action!"=="backup" goto :link_backup
 goto :eof
 
-rem 還原：先把主機既有項目改名暫存，掛載/複製成功才刪暫存，失敗改回來
+rem (see README)
 :link_restore
     set "tmpPath=!srcPath!.usb-tmp"
     if exist "!tmpPath!" (
@@ -637,7 +574,7 @@ goto :eof
     )
 goto :eof
 
-rem 備份：junction 直接卸載；真實目錄/檔案先複製回 MyData，成功才刪
+rem (see README)
 :link_backup
     if not exist "!srcPath!" goto :eof
     rd "!srcPath!" >nul 2>&1
@@ -678,7 +615,7 @@ goto :eof
     if /i "!action!"=="backup" goto :sync_backup
 goto :eof
 
-rem 還原：有備份才做乾淨替換（主機舊項目先改名暫存，複製成功才刪）
+rem (see README)
 :sync_restore
     if not exist "!dataPath!" (
         if exist "!srcPath!" call :log "  - !msg_first_run_host! !item!"
@@ -708,7 +645,7 @@ rem 還原：有備份才做乾淨替換（主機舊項目先改名暫存，複製成功才刪）
     if exist "!tmpPath!" call :item_remover "!tmpPath!" "Item"
 goto :eof
 
-rem 備份：複製成功才刪主機項目
+rem (see README)
 :sync_backup
     if not exist "!srcPath!" goto :eof
     call :log "  - !msg_file_bak!: !item!"
@@ -730,23 +667,23 @@ goto :eof
 goto :eof
 
 rem ---------------------------------------------------------------
-rem  :is_path_safe  <路徑>
-rem  白名單模式：僅允許 %UserProfile% / %AppData% / %LocalAppData% 之下的子路徑。
-rem  回傳 errorlevel 0 = 安全；1 = 不安全（呼叫端應寫入警告並略過該項目）。
+rem  :is_path_safe  <
+rem (see README)
+rem (see README)
 rem ---------------------------------------------------------------
 :is_path_safe
     set "p=%~1"
     if "!p!"=="" exit /b 1
-    rem 去除結尾反斜線（磁碟機根目錄 C:\ 不處理，交由下方擋下）
+rem (see README)
     if not "!p:~3!"=="" if "!p:~-1!"=="\" set "p=!p:~0,-1!"
-    rem 必須是絕對路徑（磁碟機代號 + :\）；UNC 與相對路徑在此擋下
+rem (see README)
     if not "!p:~1,2!"==":\" exit /b 1
-    rem 磁碟機根目錄（C:\ 或 D:\ 等）
+rem (see README)
     if "!p:~3!"=="" exit /b 1
-    rem 拒絕 .. 路徑跳脫
+rem (see README)
     set "pNoDot=!p:\..=!"
     if not "!pNoDot!"=="!p!" exit /b 1
-    rem 上層 junction 檢查：任一上層目錄是 reparse point 就擋下，避免穿透到白名單外
+rem (see README)
     set "anc=!p!"
     :anc_loop
     for %%f in ("!anc!") do set "ancParent=%%~dpf"
@@ -758,7 +695,7 @@ rem ---------------------------------------------------------------
     set "anc=!ancParent!"
     goto :anc_loop
     :anc_done
-    rem 白名單：必須位於下列根目錄之下（前綴比對，且不得為根目錄本身）
+rem (see README)
     set "pSafe=0"
     for %%g in ("%UserProfile%" "%AppData%" "%LocalAppData%" "%ProgramData%" "%Public%") do (
         if "!pSafe!"=="0" (
@@ -777,21 +714,21 @@ rem ---------------------------------------------------------------
         )
     )
     if not "!pSafe!"=="1" exit /b 1
-    rem 黑名單：精確比對（僅阻擋根目錄本身，不阻擋其子目錄）
+rem (see README)
     for %%g in ("%UserProfile%\AppData" "%AppData%" "%LocalAppData%" "%Temp%" "%UserProfile%\Desktop" "%UserProfile%\Documents" "%UserProfile%\Downloads" "%UserProfile%\Pictures" "%UserProfile%\OneDrive" "%UserProfile%\Music" "%UserProfile%\Videos") do (
         if /i "!p!"=="%%~g" exit /b 1
     )
 exit /b 0
 
 rem ---------------------------------------------------------------
-rem  :str_starts_with  <字串> <前綴>
-rem  回傳 errorlevel 0 = 字串以前綴開頭（不分大小寫）；1 = 否
+rem  :str_starts_with  <
+rem (see README)
 rem ---------------------------------------------------------------
 :str_starts_with
     set "swHay=%~1"
     set "swNeedle=%~2"
     if "!swNeedle!"=="" exit /b 1
-    rem 二分法算長度，避免逐字迴圈（清單多時很慢）
+rem (see README)
     set "swLen=0"
     set "swTmp=!swNeedle!"
     for %%n in (128 64 32 16 8 4 2 1) do (
@@ -841,14 +778,14 @@ exit /b %rc%
         )
     )
     if not exist "!targetPath!" (
-        call :log "    => [!msg_success!]: !msg_info_ended!。"
+        call :log "    => [!msg_success!]: !msg_info_ended!
     ) else (
-        call :log "    => [!msg_fail!]: !msg_err_kill_final!。"
+        call :log "    => [!msg_fail!]: !msg_err_kill_final!
     )
 goto :eof
 
 :monitor_loop
-    rem 先等程序出現（最多 StartDelay 秒），避免慢啟動被誤判已關閉
+rem (see README)
     set "waited=0"
     :monitor_wait_appear
     tasklist /fi "IMAGENAME eq %ExeTaskName%" /fo csv /nh | findstr /i /b /c:"\"%ExeTaskName%\"" >nul
@@ -863,7 +800,7 @@ goto :eof
         timeout /t %MonitorInterval% /nobreak >nul 2>&1
         goto :monitor_wait_exit
     )
-    rem fork 型程式寬限：程序消失後等 3 秒再確認，避免子程序接手被誤判結束
+    rem fork
     timeout /t 3 /nobreak >nul 2>&1
     tasklist /fi "IMAGENAME eq %ExeTaskName%" /fo csv /nh | findstr /i /b /c:"\"%ExeTaskName%\"" >nul
     if !errorlevel!==0 goto :monitor_wait_exit
@@ -980,7 +917,7 @@ goto :eof
 goto :eof
 
 rem ---------------------------------------------------------------
-rem  :rtrim <變數名>  去除該變數值尾端空格
+rem  :rtrim <
 rem ---------------------------------------------------------------
 :rtrim
     set "rt=!%~1!"
@@ -993,7 +930,7 @@ rem ---------------------------------------------------------------
 goto :eof
 
 rem ---------------------------------------------------------------
-rem  :check_num <變數名> <預設值>  非純數字就回預設值
+rem  :check_num <
 rem ---------------------------------------------------------------
 :check_num
     set "cnVal=!%~1!"
@@ -1003,10 +940,10 @@ rem ---------------------------------------------------------------
 goto :eof
 
 rem ---------------------------------------------------------------
-rem  :dedupe_list <變數名>  清單去重（不分大小寫，保留先出現者）
+rem  :dedupe_list <
 rem ---------------------------------------------------------------
 rem ---------------------------------------------------------------
-rem  :check_nested <變數名>  巢狀清單子項略過（父目錄已涵蓋）
+rem  :check_nested <
 rem ---------------------------------------------------------------
 :check_nested
     set "srcList=!%~1!"
