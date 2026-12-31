@@ -1,53 +1,53 @@
 @echo off
 setlocal EnableDelayedExpansion
-rem 切到腳本所在目錄，避免 cwd 不同找不到核心組件
+rem  cwd
 pushd "%~dp0"
 
 rem =======================================================================
-rem  Universal Software Bootstrap (USB) 萬用軟體前導程式
+rem  Universal Software Bootstrap (USB)
 rem  ----------------------------------------------------------------------
-rem  Component: [USP Deployment Tool / 部署工具]
+rem  Component: [USP Deployment Tool
 rem  Function: Distribute core scripts and rename INI files automatically
-rem            自動分發核心腳本並重命名 INI 檔案
+rem             INI
 rem  Copyright (c) 2026 Charles Nextime
 rem  Licensed under the GNU General Public License v3.0
 rem =======================================================================
 
-:: [Config / 設定區]
-:: Target root directory / 目標根目錄
+:: [Config
+:: Target root directory
 set "DestRoot=D:\portable"
-rem 可用第一個參數指定目標根目錄，例如: "USB Deployment Tool.bat" E:\portable
+rem : "USB Deployment Tool.bat" E:\portable
 if not "%~1"=="" set "DestRoot=%~1"
 
-:: Core components / 核心組件檔案
+:: Core components
 set "CoreVBS=0start.vbs"
 set "CoreBAT=start.bat"
 set "ConfigPath=config"
 
-echo [%date% %time%] Starting deployment / 開始部署作業...
+echo [%date% %time%] Starting deployment
 echo ----------------------------------------------------
-echo Core Launcher  / 前導程式名 : %CoreBAT%
-echo Target Root    / 目標根目錄 : %DestRoot%
-echo Config Folder  / 設定檔目錄 : %ConfigPath%
+echo Core Launcher
+echo Target Root
+echo Config Folder
 
-:: 1. Check if core components exist / 檢查核心組件是否存在
+:: 1. Check if core components exist
 if not exist "%CoreVBS%" (
     echo [Error] Cannot find %CoreVBS%
-    echo [錯誤] 找不到 %CoreVBS%
+    echo []  %CoreVBS%
     pause & popd & exit /b 1
 )
 if not exist "%CoreBAT%" (
     echo [Error] Cannot find %CoreBAT%
-    echo [錯誤] 找不到 %CoreBAT%
+    echo []  %CoreBAT%
     pause & popd & exit /b 1
 )
 if not exist "%ConfigPath%\" (
     echo [Error] Cannot find config directory
-    echo [錯誤] 找不到 config 目錄
+    echo []  config
     pause & popd & exit /b 1
 )
 
-rem Scan for config files / 列出待處理清單
+rem Scan for config files
 set "FullList="
 for %%F in (%ConfigPath%\*.ini) do (
     if "!FullList!"=="" (
@@ -59,12 +59,12 @@ for %%F in (%ConfigPath%\*.ini) do (
 
 if "!FullList!"=="" (
     echo [Error] No .ini files in config directory
-    echo [錯誤] config 目錄內沒有 .ini 檔案
+    echo [] config  .ini
     pause & popd & exit /b 1
 )
-echo Files found / 找到清單: !FullList!
+echo Files found
 echo ----------------------------------------------------------
-echo Please confirm the data above / 請確認以上部署資料
+echo Please confirm the data above
 echo.
 pause
 echo.
@@ -73,58 +73,70 @@ set "FailCount=0"
 set "OkCount=0"
 set "SkipCount=0"
 
-:: 2. Iterate through all .ini files in config folder / 遍歷 config 資料夾下所有 .ini
+:: 2. Iterate through all .ini files in config folder
 for %%F in (config\*.ini) do (
     set "ProgName=%%~nF"
     set "TargetDir=%DestRoot%\!ProgName!"
     
-    echo Deploying / 正在部署: !ProgName!
+    echo Deploying
     
-    :: 只部署已存在的程式目錄，不自動建立 / Only deploy to existing folders
+    ::  / Only deploy to existing folders
     if not exist "!TargetDir!\" (
-        echo    - [SKIP] Folder not found, skipped / 目錄不存在，略過: !TargetDir!
+        echo    - [SKIP] Folder not found, skipped
         set /a SkipCount+=1
     ) else (
 
-    :: A. Copy and rename INI to start.ini / 複製並重命名 INI 為 start.ini（覆寫前備份 .bak）
+    :: A. Copy and rename INI to start.ini
     if exist "!TargetDir!\start.ini" copy /y "!TargetDir!\start.ini" "!TargetDir!\start.ini.bak" >nul
     copy /y "%%F" "!TargetDir!\start.ini" >nul
     if errorlevel 1 (
-        echo    - [FAIL] Config / 設定檔: %%~nxF
+        echo    - [FAIL] Config
         set /a FailCount+=1
     ) else (
-        echo    - [OK] Config / 設定檔: %%~nxF -^> start.ini
+        echo    - [OK] Config
         set /a OkCount+=1
     )
 
-    :: B. Copy Core VBS / 複製核心 VBS（覆寫前備份 .bak）
+    :: B. Copy Core VBS
     if exist "!TargetDir!\%CoreVBS%" copy /y "!TargetDir!\%CoreVBS%" "!TargetDir!\%CoreVBS%.bak" >nul
     copy /y "%CoreVBS%" "!TargetDir!\" >nul
     if errorlevel 1 (
-        echo    - [FAIL] Core component / 核心組件: %CoreVBS%
+        echo    - [FAIL] Core component
         set /a FailCount+=1
     ) else (
-        echo    - [OK] Core component / 核心組件: %CoreVBS%
+        echo    - [OK] Core component
         set /a OkCount+=1
     )
 
-    :: C. Copy Core BAT / 複製核心 BAT（覆寫前備份 .bak）
+    :: C. Copy Core BAT
     if exist "!TargetDir!\%CoreBAT%" copy /y "!TargetDir!\%CoreBAT%" "!TargetDir!\%CoreBAT%.bak" >nul
     copy /y "%CoreBAT%" "!TargetDir!\" >nul
     if errorlevel 1 (
-        echo    - [FAIL] Core component / 核心組件: %CoreBAT%
+        echo    - [FAIL] Core component
         set /a FailCount+=1
     ) else (
-        echo    - [OK] Core component / 核心組件: %CoreBAT%
+        echo    - [OK] Core component
         set /a OkCount+=1
     )
     
+    :: D. Copy lang.ini if present / Chinese messages (optional)
+    if exist "lang.ini" (
+        if exist "!TargetDir!\lang.ini" copy /y "!TargetDir!\lang.ini" "!TargetDir!\lang.ini.bak" >nul
+        copy /y "lang.ini" "!TargetDir!\" >nul
+        if errorlevel 1 (
+            echo    - [FAIL] lang.ini
+            set /a FailCount+=1
+        ) else (
+            echo    - [OK] lang.ini
+            set /a OkCount+=1
+        )
+    )
     )
     echo ----------------------------------------------------
 )
 
-echo Deployment completed / 部署完成！成功 !OkCount! 項，失敗 !FailCount! 項，略過 !SkipCount! 項。
-if not "!FailCount!"=="0" echo [Warning] Some items failed, check messages above / 有項目失敗，請看上方訊息
+echo Deployment completed. OK !OkCount!, FAIL !FailCount!, SKIP !SkipCount!.
+if not "!FailCount!"=="0" echo [Warning] Some items failed, check messages above
 pause
 popd
 if not "!FailCount!"=="0" exit /b 1
