@@ -28,7 +28,7 @@ jobs:
           $ver = $tag.TrimStart('v')
           $stage = "stage\Universal-Software-Bootstrap-$ver"
           New-Item -ItemType Directory -Force -Path "$stage\config" | Out-Null
-          Copy-Item start.bat, 0start.vbs, start.ini, "USB Deployment Tool.bat", SyncBackFree4USB.bat, README.md, README_TW.md, LICENSE $stage
+          Copy-Item start.bat, 0start.vbs, start.ini, lang.ini, "USB Deployment Tool.bat", SyncBackFree4USB.bat, README.md, README_TW.md, LICENSE $stage
           Copy-Item config\*.ini "$stage\config\" -ErrorAction SilentlyContinue
           Compress-Archive -Path "stage\Universal-Software-Bootstrap-$ver" -DestinationPath "Universal-Software-Bootstrap-$ver.zip" -Force
           "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append
