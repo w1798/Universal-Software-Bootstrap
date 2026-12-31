@@ -29,17 +29,7 @@ set "RunDir="
 set "HostBackup=0"
 
 rem ---
-call rem ---------------------------------------------------------------
-rem  :load_lang <lang.ini>
-rem ---------------------------------------------------------------
-:load_lang
-    for /f "usebackq tokens=1* delims==" %%a in ("%~1") do (
-        set "lk=%%a"
-        if /i "!lk:~0,4!"=="msg_" set "!lk!=%%b"
-    )
-goto :eof
-
-:InitLanguage
+call :InitLanguage
 
 rem ---
 if exist "!IniFile!" (
@@ -438,6 +428,16 @@ exit /b 1
 rem ================================================================
 rem (see README)
 rem ================================================================
+
+rem ---------------------------------------------------------------
+rem  :load_lang <lang.ini>  Load message overrides (msg_ keys only)
+rem ---------------------------------------------------------------
+:load_lang
+    for /f "usebackq tokens=1* delims==" %%a in ("%~1") do (
+        set "lk=%%a"
+        if /i "!lk:~0,4!"=="msg_" set "!lk!=%%b"
+    )
+goto :eof
 
 :InitLanguage
         set "msg_log_header=Launch Log"
