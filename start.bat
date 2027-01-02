@@ -516,6 +516,9 @@ goto :eof
 :link_engine
     set "item=%~1"
     set "action=%~2"
+    set "forceDir="
+    if "!item:~-1!"=="\" set "forceDir=1" & set "item=!item:~0,-1!"
+    if "!item:~-1!"=="/" set "forceDir=1" & set "item=!item:~0,-1!"
     call :get_full_path "!item!" "srcPath" "dataPath"
     if /i "!action!"=="restore" goto :link_restore
     if /i "!action!"=="backup" goto :link_backup
@@ -541,7 +544,7 @@ rem (see README)
     if exist "!dataPath!" if not exist "!dataPath!\" goto :link_restore_copy
     if not exist "!dataPath!" (
         for %%f in ("!srcPath!") do set "srcExt=%%~xf"
-        if defined srcExt (
+        if defined srcExt if not defined forceDir (
             call :make_parent_dir "!dataPath!"
             type nul > "!dataPath!"
             goto :link_restore_copy
