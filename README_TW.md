@@ -182,7 +182,7 @@ rd /s /q temp_work
 
 ## 版本紀錄
 
-### 1.0.4（未發布）
+### 1.0.4
 - 新增 USB-Profile-Tool.bat 身分工具：A 可攜／B 原地兩種模式備份、切換、還原、刪除身分，雙語介面共用 lang.ini。
 - start.bat、0start.vbs、SyncBackFree4USB.bat、部署工具改純英文 ASCII；中文訊息移至 lang.ini（Lang=TW 載入，無檔自動英文）。
 - SaveList 路徑結尾加 \ 或 / 強制當目錄；start.ini 變數支援說明移至 SaveList 區。

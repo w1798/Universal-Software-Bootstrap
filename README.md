@@ -180,7 +180,7 @@ SaveList paths are restricted to a whitelist (user profile, AppData, LocalAppDat
 
 ## Changelog
 
-### 1.0.4 (unreleased)
+### 1.0.4
 - Added USB-Profile-Tool.bat: Mode A portable / Mode B in-place profile backup, switch, restore and delete; bilingual UI sharing lang.ini.
 - start.bat, 0start.vbs, SyncBackFree4USB.bat and the deployment tool are now pure English ASCII; Chinese messages moved to lang.ini (loaded when Lang=TW, English fallback when absent).
 - SaveList paths ending with \ or / are forced as folders; variable-support notes moved into the SaveList section of start.ini.
