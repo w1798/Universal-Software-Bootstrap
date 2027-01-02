@@ -119,7 +119,19 @@ for %%F in (config\*.ini) do (
         set /a OkCount+=1
     )
     
-    :: D. Copy lang.ini if present / Chinese messages (optional)
+    :: D. Copy profile tool if present (optional)
+    if exist "USB-Profile-Tool.bat" (
+        if exist "!TargetDir!\USB-Profile-Tool.bat" copy /y "!TargetDir!\USB-Profile-Tool.bat" "!TargetDir!\USB-Profile-Tool.bat.bak" >nul
+        copy /y "USB-Profile-Tool.bat" "!TargetDir!\" >nul
+        if errorlevel 1 (
+            echo    - [FAIL] USB-Profile-Tool.bat
+            set /a FailCount+=1
+        ) else (
+            echo    - [OK] USB-Profile-Tool.bat
+            set /a OkCount+=1
+        )
+    )
+    :: E. Copy lang.ini if present / Chinese messages (optional)
     if exist "lang.ini" (
         if exist "!TargetDir!\lang.ini" copy /y "!TargetDir!\lang.ini" "!TargetDir!\lang.ini.bak" >nul
         copy /y "lang.ini" "!TargetDir!\" >nul

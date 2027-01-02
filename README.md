@@ -50,6 +50,8 @@ One-Click Launch: Use the USB launcher to automate the restoration of settings, 
 ├── start.bat                  # Core Launcher Engine (Batch script)
 ├── start.ini                  # Core Configuration File
 ├── USB Deployment Tool.bat    # [Deployment] Rapid distribution tool
+├── USB-Profile-Tool.bat       # Profile tool: back up / switch user profiles
+├── lang.ini                   # Traditional Chinese messages (loaded when Lang=TW)
 ├── config/                    # [Deployment] App-specific config files (*.ini)
 ├── SyncBackFree4USB.bat       # Entry loader for USB root (Example for SyncBackFree)
 └── MyData/                    # Portable Data Storage (Auto-generated)
@@ -76,6 +78,18 @@ Use the USB Deployment Tool.bat to install the USB core into multiple app direct
 Configuration: Place your app-specific settings (e.g., GitHubDesktop.ini) into the config directory.
 
 Automated Distribution: Run the tool to automatically create folders in the target path (e.g., D:\Portable) based on the filenames, distribute the core scripts, and rename the specific INI to start.ini.
+
+
+## 👤 Profile Tool (USB-Profile-Tool.bat)
+
+Run it in the app folder (next to start.bat and start.ini). It backs up and switches user profiles based on SaveList/RegList in start.ini, like browser user switching:
+
+- **Mode A (portable)**: copies data into `MyData-<name>` in this folder; switching renames it with `MyData`, and start.bat uses that data. Data travels with the app.
+- **Mode B (in place)**: renames host items with a `.<name>` suffix; switching renames them back. No copying, instant, data stays on this computer. Registry exports go to `RegBackup-<name>`.
+- Menu: back up current data, switch profile, list profiles, clear current host data, restore an A profile to the host, delete a profile.
+- Duplicate profile names are blocked; switching with unnamed current data asks for a save name first (blank = cancel), so data is never lost or mixed.
+- Backup, switch, clear and delete are blocked while the app is running (.usb-lock present).
+- Bilingual UI: follows Lang in start.ini; Lang=TW with lang.ini present shows Chinese, otherwise English.
 
 ## ⚙️ Configuration (start.ini)
 ```text
@@ -165,6 +179,12 @@ SaveList paths are restricted to a whitelist (user profile, AppData, LocalAppDat
 - Before/After commands are separated by `|` and cannot contain pipes; they run in a subshell.
 
 ## Changelog
+
+### 1.0.4 (unreleased)
+- Added USB-Profile-Tool.bat: Mode A portable / Mode B in-place profile backup, switch, restore and delete; bilingual UI sharing lang.ini.
+- start.bat, 0start.vbs, SyncBackFree4USB.bat and the deployment tool are now pure English ASCII; Chinese messages moved to lang.ini (loaded when Lang=TW, English fallback when absent).
+- SaveList paths ending with \ or / are forced as folders; variable-support notes moved into the SaveList section of start.ini.
+- Deployment tool also copies lang.ini and USB-Profile-Tool.bat.
 
 ### 1.0.3
 - Safety: SaveList whitelist, junction traversal block, nested list skip, single-instance lock, crash leftover recovery, failed copies keep source.

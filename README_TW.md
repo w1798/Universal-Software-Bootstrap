@@ -50,6 +50,8 @@
 ├── start.bat                     # 啟動器核心引擎 (批次檔)
 ├── start.ini                     # 核心設定檔
 ├── USB Deployment Tool.bat       # [佈署用] USB 快速分發工具
+├── USB-Profile-Tool.bat          # 身分工具：備份／切換使用者身分
+├── lang.ini                      # 繁體中文訊息檔（Lang=TW 時載入）
 ├── config/                       # [佈署用] 存放各軟體的專屬設定檔 (*.ini)
 ├── SyncBackFree4USB.bat          # SyncBackFree 隨身碟專用，放在根目錄
 └── MyData/                       # 可攜式資料儲存區 (自動產生)
@@ -74,6 +76,18 @@ USB 快速分發
 
 自動分發：執行部署工具後，系統會自動在目標路徑（如 D:\Portable）依據檔名建立對應資料夾，並將核心腳本與重新命名後的 start.ini 一併分發到位。
 
+
+
+## 👤 身分工具 (USB-Profile-Tool.bat)
+
+放在程式目錄（與 start.bat、start.ini 同目錄）執行，依 start.ini 的 SaveList／RegList 備份與切換使用者身分，像瀏覽器的使用者切換：
+
+- **A 模式（可攜）**：資料複製到本目錄的 `MyData-<名稱>`，切換時與 `MyData` 更名互換，start.bat 直接使用這份資料，資料跟著程式走。
+- **B 模式（原地）**：主機資料原地更名加 `.<名稱>` 後綴，切換時改回原名，不複製、瞬間完成，資料留在這台電腦。註冊表存於 `RegBackup-<名稱>`。
+- 選單：備份目前資料、切換身分、列出身分、清除目前主機資料、還原 A 身分到主機、刪除身分。
+- 同名身分一律擋下請用新名稱；目前資料無身分時切換會先問存檔名稱，空白＝取消，不會遺失或混雜。
+- 程式執行中（.usb-lock 存在）禁止備份、切換、清除與刪除。
+- 介面雙語：讀 start.ini 的 Lang，Lang=TW 且同目錄有 lang.ini 顯示中文，否則英文。
 
 ## ⚙️ 設定說明 (start.ini)
 啟動器的所有行為皆由 start.ini 控制，以下為設定範例：
@@ -167,6 +181,12 @@ rd /s /q temp_work
 
 
 ## 版本紀錄
+
+### 1.0.4（未發布）
+- 新增 USB-Profile-Tool.bat 身分工具：A 可攜／B 原地兩種模式備份、切換、還原、刪除身分，雙語介面共用 lang.ini。
+- start.bat、0start.vbs、SyncBackFree4USB.bat、部署工具改純英文 ASCII；中文訊息移至 lang.ini（Lang=TW 載入，無檔自動英文）。
+- SaveList 路徑結尾加 \ 或 / 強制當目錄；start.ini 變數支援說明移至 SaveList 區。
+- 部署工具一併複製 lang.ini 與 USB-Profile-Tool.bat。
 
 ### 1.0.3
 - 安全強化：SaveList 白名單、junction 穿透阻擋、巢狀清單略過、單一實例鎖、當機殘留復原、複製失敗保留來源。
