@@ -77,7 +77,7 @@ Use the USB Deployment Tool.bat to install the USB core into multiple app direct
 
 Configuration: Place your app-specific settings (e.g., GitHubDesktop.ini) into the config directory.
 
-Automated Distribution: Run the tool to automatically create folders in the target path (e.g., D:\Portable) based on the filenames, distribute the core scripts, and rename the specific INI to start.ini.
+Automated Distribution: The tool deploys only to existing app folders under the target path (e.g., D:\Portable); missing folders are skipped (SKIP), never auto-created. It distributes the core scripts, lang.ini, the profile tool, and the renamed start.ini, backing up overwritten files as .bak.
 
 
 ## 👤 Profile Tool (USB-Profile-Tool.bat)
