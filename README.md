@@ -161,13 +161,6 @@ Atomic Operations: Uses temporary batch execution techniques to avoid file occup
 
 Encoding Note: Save `start.ini` as **UTF-8 with BOM + Windows (CRLF)** and keep the first line as a `;` comment (the BOM is consumed by that comment line; LF-only line endings can cause `for /f` to skip lines in `start.bat`). Save `.bat` files as **ANSI (CP950 on Traditional Chinese Windows) + CRLF without BOM**, matching the classic CMD default code page for the most stable behavior; UTF-8 requires `chcp 65001` and can fail to display Chinese messages with unsupported console fonts, and a UTF-8 BOM breaks `cmd.exe` at `@echo off`.
 
-## 🤝 Community Contributions
-To make software portabilization even easier for everyone, I sincerely invite you to share your fine-tuned start.ini configurations!
-
-How to Contribute: You can post your configuration in the Discussions area.
-
-Why Share?: Verified configurations will be added to the config/ directory. Future users can then use the "USB Deployment Tool" to set up their portable apps instantly without having to re-analyze file paths or registry keys.
-
 ## 🛡️ Safety & Testing
 SaveList paths are restricted to a whitelist (user profile, AppData, LocalAppData, ProgramData, Public, plus custom `[AllowList]` roots); paths passing through a junction are blocked; nested SaveList entries are skipped; a single-instance lock (`.usb-lock`) prevents concurrent runs; leftover `.usb-hostbak` from a crash is restored on startup; failed copies never delete the source. The deployment tool backs up existing files to `.bak` before overwriting. GitHub Actions runs automated tests A-M on Windows for every change.
 
